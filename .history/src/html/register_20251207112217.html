@@ -1,0 +1,61 @@
+<!-- <!DOCTYPE html> -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Student Attendance System</title>
+    <link rel="stylesheet" href="../css/modern-styles.css">
+    <script type="module" src="../js/auth.js"></script>
+    <script type="module" src="../js/supabase-config.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="login-form">
+            <h2>Register New User</h2>
+            <form id="registerForm">
+                <div class="form-group">
+                    <label for="username">Username:</label>
+                    <input type="text" id="username" name="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <div class="form-group">
+                    <label for="role">Role:</label>
+                    <select id="role" name="role" required>
+                        <option value="">Select Role</option>
+                        <option value="admin">Admin</option>
+                        <option value="teacher">Teacher</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Register</button>
+            </form>
+            <div id="message"></div>
+            <p><a href="login.html">Back to Login</a></p>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+            const messageDiv = document.getElementById('message');
+
+            try {
+                const result = await window.registerUser(username, password, role);
+                if (result.success) {
+                    messageDiv.innerHTML = '<p style="color: green;">User registered successfully!</p>';
+                    document.getElementById('registerForm').reset();
+                } else {
+                    messageDiv.innerHTML = `<p style="color: red;">Registration failed: ${result.error}</p>`;
+                }
+            } catch (error) {
+                messageDiv.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

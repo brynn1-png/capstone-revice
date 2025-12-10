@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino Testing Interface</title>
+    <link rel="stylesheet" href="../css/modern-styles.css">
+    <style>
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .test-button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .test-button:hover {
+            background-color: #0056b3;
+        }
+        .test-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .log-area {
+            width: 100%;
+            height: 300px;
+            background-color: #f8f9fa;
+            border: 1px solid #ddd;
+            padding: 10px;
+            font-family: monospace;
+            overflow-y: auto;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-connected {
+            background-color: #28a745;
+        }
+        .status-disconnected {
+            background-color: #dc3545;
+        }
+        .status-testing {
+            background-color: #ffc107;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Arduino Testing Interface</h1>
+
+        <div class="test-section">
+            <h2>Connection Status</h2>
+            <p><span id="status-indicator" class="status-indicator status-disconnected"></span>
+            <span id="status-text">Disconnected</span></p>
+            <button id="check-port-btn" class="test-button">Check Port Availability</button>
+            <button id="connect-btn" class="test-button">Connect to Arduino</button>
+            <button id="disconnect-btn" class="test-button" disabled>Disconnect</button>
+        </div>
+
+        <div class="test-section">
+            <h2>Test Commands</h2>
+            <button id="ping-btn" class="test-button" disabled>Send Ping</button>
+            <button id="sms-btn" class="test-button" disabled>Send Test SMS</button>
+            <button id="clear-log-btn" class="test-button">Clear Log</button>
+        </div>
+
+        <div class="test-section">
+            <h2>Communication Log</h2>
+            <div id="log-area" class="log-area"></div>
+        </div>
+    </div>
+
+    <script src="../js/arduino-test.js"></script>
+</body>
+</html>

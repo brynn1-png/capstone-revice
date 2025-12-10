@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Attendance System - RFID Integration</title>
+    <link rel="stylesheet" href="../css/modern-styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        // Apply saved theme immediately to prevent flash
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <script type="module" src="../js/supabase-config.js"></script>
+    <style>
+        /* RFID Scanner Card enhancements */
+        .scanner-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+            padding: var(--spacing-xl);
+            transition: box-shadow .2s ease, transform .2s ease;
+            transform: translateY(0);
+        }
+
+        .scanner-card:hover {
+            box-shadow: var(--shadow-xl);
+            transform: translateY(-2px);
+        }
+
+        .scanner-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: var(--spacing-md);
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: var(--spacing-lg);
+        }
+
+        .scanner-header h2 {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            margin: 0;
+        }
+
+        .scanner-status {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-primary);
+        }
+
+        /* Status indicator visuals moved to shared stylesheet: ../css/modern-styles.css */
+
+        /* RFID animation area */
+        .rfid-animation {
+            position: relative;
+            display: grid;
+            place-items: center;
+            height: 180px;
+            background: radial-gradient(circle at 50% 50%, rgba(37, 99, 235, 0.08), transparent 60%);
+            border: 1px dashed var(--border-color);
+            border-radius: var(--radius-lg);
+            margin-bottom: var(--spacing-lg);
+            overflow: hidden;
+        }
+
+        .rfid-animation .rfid-waves::before,
+        .rfid-animation .rfid-waves::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 120px;
+            height: 120px;
+            border: 2px solid rgba(37, 99, 235, 0.45);
+            border-radius: 50%;
+            opacity: .35;
+            animation: wave 3.0s infinite ease-out;
+            box-shadow: 0 0 12px rgba(37, 99, 235, 0.25);
+            transform: translate(-50%, -50%);
+        }
+
+        .rfid-animation .rfid-waves::after {
+            width: 160px;
+            height: 160px;
+            animation-delay: .8s;
+        }
+
+        @keyframes wave {
+            0% {
+                transform: translate(-50%, -50%) scale(0.5);
+                opacity: .35;
+            }
+
+            60% {
+                opacity: .18;
+            }
+
+            100% {
+                transform: translate(-50%, -50%) scale(1.9);
+                opacity: 0;
+            }
+        }
+
+        .rfid-animation .rfid-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1;
+            background: var(--bg-secondary);
+            border-radius: 50%;
+            padding: 10px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .rfid-animation .rfid-icon i {
+            color: var(--primary-color);
+        }
+
+        /* Input + button row */
+        .scan-input-section {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            flex-wrap: wrap;
+            margin-top: var(--spacing-md);
+        }
+
+        .rfid-input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 0 var(--spacing-md);
+            height: 44px;
+            min-width: 260px;
+            flex: 1;
+            max-width: 420px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .rfid-input-wrapper i {
+            color: var(--text-secondary);
+        }
+
+        #rfid-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            background: transparent;
+            height: 100%;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+        }
+
+        #rfid-input::placeholder {
+            color: #94a3b8;
+        }
+
+        .rfid-input-wrapper:focus-within {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+        }
+
+        #simulate-scan {
+            white-space: nowrap;
+            box-shadow: var(--shadow-sm);
+        }
+
+        #simulate-scan:hover {
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+
+        /* Last Scanned Student Display */
+        .scan-result-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+            padding: var(--spacing-xl);
+            margin-bottom: var(--spacing-xl);
+        }
+
+        .scan-result-content {
+            height: 120px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scan-result-content .empty-state {
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .scan-result-content .empty-state i {
+            font-size: 2rem;
+            margin-bottom: var(--spacing-sm);
+            opacity: 0.6;
+        }
+
+        .student-scan-info {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-lg);
+            padding: var(--spacing-lg);
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .student-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .student-details {
+            flex: 1;
+        }
+
+        .student-name {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: var(--spacing-xs);
+        }
+
+        .student-info {
+            display: flex;
+            gap: var(--spacing-md);
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .student-info span {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-xs);
+        }
+
+        .scan-timestamp {
+            color: var(--success-color);
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            .scan-input-section {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            #simulate-scan {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .student-scan-info {
+                flex-direction: column;
+                text-align: center;
+                gap: var(--spacing-md);
+            }
+
+            .student-info {
+                justify-content: center;
+            }
+        }
+
+        /* RFID Scans Section styles based on attendance page */
+        .rfid-scans-section {
+            margin-top: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+        }
+
+        /* New card wrapper for Recent Scans to group header + table */
+        .rfid-scans-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+            overflow: hidden;
+        }
+
+        /* Keep sizes unchanged — only adjust spacing so Recent Scans lines up
+           visually with the scanner card. Uses existing spacing tokens. */
+        .recent-scans-container {
+            margin-top: var(--spacing-xl);
+        }
+
+        .rfid-scans-card .section-header {
+            padding: var(--spacing-md) var(--spacing-lg);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-primary);
+            border-bottom: 1px solid var(--border-color);
+            margin: 0;
+        }
+
+        .rfid-scans-card .table-container {
+            max-height: 300px;
+            overflow-y: auto;
+            background: transparent;
+            padding: 0;
+        }
+
+        .rfid-scans-card table thead th {
+            background: var(--bg-secondary);
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--spacing-md);
+            padding-bottom: var(--spacing-sm);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .section-header h2 {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .table-header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: var(--bg-primary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .table-header table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .table-header th {
+            padding: var(--spacing-sm) var(--spacing-md);
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .table-container {
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-top: none;
+            border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+        }
+
+        .table-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        .table-container {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .rfid-scans-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .rfid-scans-table th,
+        .rfid-scans-table td {
+            padding: var(--spacing-sm) var(--spacing-md);
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .rfid-scans-table tbody tr:hover {
+            background: var(--bg-hover);
+        }
+
+        .status-present {
+            color: var(--success-color);
+            font-weight: 500;
+        }
+
+        .status-present i {
+            color: var(--success-color);
+        }
+
+        .status-unknown {
+            color: var(--warning-color);
+            font-weight: 500;
+        }
+
+        .status-unknown i {
+            color: var(--warning-color);
+        }
+
+        /* Fading animation for new entries in recent scans */
+        .fade-in {
+            animation: fadeIn 1s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        <!-- Sidebar Placeholder -->
+        <div id="sidebar-placeholder"></div>
+
+        <main class="main-wrapper">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="header-content">
+                    <h1><i class="fas fa-graduation-cap"></i> Student Attendance System</h1>
+                    <div class="header-actions">
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Dashboard -->
+            <main class="main-content">
+                <!-- Connection Status -->
+                <!-- connection-status banner removed -->
+
+                <!-- Statistics Section -->
+                <section class="stats-section">
+                    <div class="stats-grid">
+                        <div class="stat-card" onclick="window.location.href='students.html'" style="cursor: pointer;">
+                            <i class="fas fa-users"></i>
+                            <div>
+                                <h3 id="total-students">0</h3>
+                                <p>Total Students</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <i class="fas fa-user-check"></i>
+                            <div>
+                                <h3 id="active-students">0</h3>
+                                <p>Active Students</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <i class="fas fa-qrcode"></i>
+                            <div>
+                                <h3 id="students-scanned">0</h3>
+                                <p>Students Scanned</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <i class="fas fa-percentage"></i>
+                            <div>
+                                <h3 id="attendance-rate">0%</h3>
+                                <p>Attendance Rate</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Scanner and Results Container -->
+                <div class="scanner-results-container">
+                    <!-- RFID Scanner Section -->
+                    <section class="scanner-section">
+                        <div class="scanner-card">
+                            <div class="scanner-header">
+                                <h2><i class="fas fa-wifi"></i> RFID Scanner</h2>
+                                <div class="scanner-status">
+                                    <span class="status-indicator" id="scanner-status"></span>
+                                    <span>Ready to Scan</span>
+                                </div>
+                            </div>
+
+                            <div class="scanner-interface">
+                                <div class="rfid-animation" id="rfid-animation">
+                                    <div class="rfid-waves"></div>
+                                    <div class="rfid-icon">
+                                        <i class="fas fa-signal"></i>
+                                    </div>
+                                </div>
+
+                                <div class="scan-input-section">
+                                    <div class="rfid-input-wrapper">
+                                        <i class="fas fa-qrcode"></i>
+                                        <input type="text" id="rfid-input" placeholder="Enter RFID Tag ID..."
+                                            maxlength="20">
+                                    </div>
+                                    <button id="simulate-scan" class="btn btn-primary">
+                                        <i class="fas fa-qrcode"></i> Simulate Scan
+                                    </button>
+                                </div>
+
+                                <!-- Compact Recent Scans within scanner card -->
+
+
+                                <!-- Hidden scanner elements from scanner.html -->
+                                <input type="text" id="rfidInput" style="opacity: 0; position: absolute;"
+                                    autocomplete="off">
+                                <div class="message" id="status"
+                                    style="font-size: 1.2rem; color: var(--text-secondary); margin-top: 10px; text-align: center;">
+                                    Waiting for scan...</div>
+                                <div class="connection-status" id="connectionStatus" style="display: none;">
+                                    Checking connection...</div>
+
+                                <!-- Full-screen input capture overlay -->
+                                <div id="rfidCapture" contenteditable="true" style="
+                                    position: fixed;
+                                    top: 0;
+                                    left: 0;
+                                    width: 100vw;
+                                    height: 100vh;
+                                    z-index: -1;
+                                    opacity: 0;
+                                    pointer-events: auto;
+                                    background: transparent;
+                                    border: none;
+                                    outline: none;
+                                    font-size: 0;
+                                    line-height: 0;
+                                    padding: 0;
+                                    margin: 0;
+                                    overflow: hidden;
+                                "></div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Scans Container -->
+                        <div class="recent-scans-container">
+                            <!-- RFID Scans Section wrapped in a single card container -->
+                            <div class="rfid-scans-card">
+                                <section class="rfid-scans-section">
+                                    <div class="section-header">
+                                        <h2><i class="fas fa-id-card"></i> RFID Scans Today</h2>
+                                        <div class="management-header">
+
+                                        </div>
+                                    </div>
+
+                                    <div class="table-header">
+                                        <table class="rfid-scans-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Student Name</th>
+                                                    <th>RFID Tag</th>
+                                                    <th>Scan Time</th>
+                                                    <th>Grade</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+                                        </table>
+                                    </div>
+                                    <div class="table-container">
+
+                                        <table class="rfid-scans-table" id="rfid-scans-table">
+                                            <tbody id="rfid-scans-tbody">
+                                                <tr class="empty-state">
+                                                    <td colspan="5" style="text-align: center;">
+                                                        <i class="fas fa-spinner fa-spin"></i> Loading RFID scans...
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+
+                    </section>
+
+                    <!-- Last Scanned Student Display -->
+                    <section class="scan-result-section">
+                        <div class="scan-result-card">
+                            <div class="card-header">
+                                <h3><i class="fas fa-user-check"></i> Last Scanned Student</h3>
+                            </div>
+                            <div class="scan-result-content" id="scan-result-content">
+                            </div>
+                        </div>
+                        <!-- Recent SMS Table -->
+                        <section class="recent-sms-section">
+
+                            <table class="recent-sms-table">
+                                <thead>
+                                    <tr>
+                                        <th>Student Name</th>
+                                        <th>Message</th>
+                                        <th>Parent Phone</th>
+                                        <th>Sent Time</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-sms-tbody">
+                                    <tr class="empty-state">
+                                        <td colspan="5" style="text-align: center;">
+                                            <i class="fas fa-envelope"></i> No recent SMS
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </section>
+                    </section>
+                </div>
+            </main>
+    </div>
+    <!-- Supabase credentials: set before config loads. Fill in your real values and uncomment. -->
+    <script>
+        window.SUPABASE_URL = 'https://jxdvtnvffbfbgianfjhz.supabase.co';
+        window.SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZHZ0bnZmZmJmYmdpYW5mamh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY0NDQzODUsImV4cCI6MjA3MjAyMDM4NX0.5Tdd_zND0GfVGJh1x_dqx9gpdO5QxVkpQp4pHviTfsY';
+    </script>
+    <script type="module" src="../js/supabase-config.js"></script>
+    <script type="module" src="../js/scanner.js"></script>
+    <script type="module" src="../js/auth.js"></script>
+    <script type="module" src="../js/rfid-monitor.js"></script>
+    <script type="module" src="../js/app-new.js"></script>
+    <script src="../js/sidebar.js"></script>
+</body>
+
+</html>

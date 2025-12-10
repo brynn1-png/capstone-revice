@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Attendance & Notifications - Student Attendance System</title>
+    <link rel="stylesheet" href="../css/modern-styles.css" />
+    <link rel="stylesheet" href="../css/semi-circle-gauge.css" />
+    <link rel="stylesheet" href="../css/bar-graph.css" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
+    <script>
+        // Apply saved theme immediately to prevent flash
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <!-- Authentication check - prevent content flashing -->
+    <script type="module">
+        import { isLoggedIn, redirectToLogin } from '../js/auth.js';
+        if (!isLoggedIn()) {
+            redirectToLogin();
+        }
+    </script>
+    <style>
+        .history-section {
+            margin-bottom: 2rem;
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .date-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .date-filter label {
+            font-weight: 500;
+        }
+
+        .date-filter input {
+            padding: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .name-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .name-filter label {
+            font-weight: 500;
+        }
+
+        .name-filter input {
+            padding: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .grade-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .grade-filter label {
+            font-weight: 500;
+        }
+
+        .grade-filter select {
+            padding: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .status-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-filter label {
+            font-weight: 500;
+        }
+
+        .status-filter select {
+            padding: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .filters {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .history-table th,
+        .history-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .history-table th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+        }
+
+        .status-present {
+            color: var(--success-color);
+            font-weight: 500;
+        }
+
+        .status-absent {
+            color: var(--danger-color);
+            font-weight: 500;
+        }
+
+        .status-late {
+            color: var(--warning-color);
+            font-weight: 500;
+        }
+
+        .status-excused {
+            color: var(--info-color);
+            font-weight: 500;
+        }
+
+        .day-group {
+            margin-bottom: 2rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+
+        .day-header {
+            background: var(--bg-secondary);
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+        }
+
+        .loading-state {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .loading-state i {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .tab-buttons {
+            display: flex;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .tab-btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+        }
+
+        .tab-btn:hover {
+            color: var(--primary-color);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .main-content {
+            background: white;
+            background: var(--bg-color);
+        }
+
+        .history-tables-container {
+            position: relative;
+            margin-bottom: 1.5rem;
+            /* height: 650px; */
+            overflow-y: auto;
+        }
+
+        .history-tables-container .table-container {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        /* Place tables in normal flow to allow the container to size correctly and scroll */
+        .overlapping-table {
+            position: relative;
+            /* normal flow so container height includes tables */
+            width: 100%;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            padding: 1.5rem;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            display: none;
+            /* hide by default - only .active will display */
+        }
+
+        .overlapping-table h3 {
+            margin: 0 0 1rem 0;
+            color: var(--text-primary);
+            font-size: 1.25rem;
+            font-weight: 600;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 0.5rem;
+        }
+
+        .overlapping-table:not(.active) {
+            display: none;
+        }
+
+        .overlapping-table.active {
+            display: block;
+        }
+
+        .table-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 0.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .table-toggle button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: var(--radius-md);
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .table-toggle button.active {
+            background: var(--primary-color);
+            color: white;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .table-toggle button:hover:not(.active) {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        /* Fix table header and container behavior inside history column */
+        .history-tables-container .table-header {
+            position: sticky;
+            top: 0;
+            z-index: 12;
+            background: var(--bg-secondary);
+        }
+
+        /* Make section header and table header sticky in attendance tab */
+        .rfid-scans-section .section-header {
+            position: sticky;
+            top: 0;
+            background: var(--bg-secondary);
+            z-index: 10;
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .rfid-scans-section .table-header {
+            position: sticky;
+            top: 54px;
+            background: var(--bg-secondary);
+            z-index: 9;
+            padding: 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* Make only the rfid-scans-table scrollable */
+        .rfid-scans-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        /* Align table columns properly */
+        .rfid-scans-table thead tr {
+            display: table;
+            width: 100%;
+            table-layout: fixed;
+        }
+
+        .rfid-scans-table tbody tr {
+            display: table;
+            width: 100%;
+            table-layout: fixed;
+        }
+
+        .table-container .rfid-scans-table {
+            display: block;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .table-container .rfid-scans-table tbody {
+            display: block;
+            overflow-y: auto;
+        }
+
+        .table-container .rfid-scans-table thead {
+            display: table;
+            width: 100%;
+            table-layout: fixed;
+        }
+
+        .history-tables-container {
+            box-sizing: border-box;
+            padding-right: 8px;
+        }
+
+        /* Prevent nested scrollbars: let the left column scroll and inner container expand */
+        .history-tables-container .table-container {
+            max-height: none;
+            overflow: visible;
+        }
+
+        /* layout for history + gauge side-by-side */
+        .main-content-row {
+            display: flex;
+            gap: 1rem;
+            align-items: stretch;
+            /* stretch both columns to same height */
+            margin-bottom: 1.5rem;
+            min-height: calc(100vh - 260px);
+            /* ensure content fills viewport height */
+        }
+
+        /* Increase gauge column by reducing history column size */
+        .history-tables-col {
+            flex: 1 1 62%;
+            /* smaller than before */
+            min-width: 0;
+            /* prevent overflow */
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            /* allow the column to scroll when content is long */
+            overflow-y: auto;
+            /* allow the flex child to shrink so overflow works correctly */
+            min-height: 0;
+        }
+
+        .gauge-side {
+            flex: 0 0 420px;
+            /* larger gauge side */
+            max-width: 42%;
+            min-width: 320px;
+            display: flex;
+            /* create a vertical layout: gauge on top, chart below */
+            flex-direction: column;
+            gap: 0.9rem;
+            align-items: stretch;
+            height: 100%;
+            min-height: 0;
+        }
+
+        /* Make the gauge column stick to the viewport while the left column scrolls. */
+        .gauge-side {
+            position: sticky;
+            top: calc(var(--spacing-lg) + var(--spacing-md));
+            /* offset to stay below page header */
+            align-self: flex-start;
+            /* important for sticky in a flex container */
+            max-height: calc(100vh - 96px);
+            overflow-y: auto;
+        }
+
+        @media (max-width: 900px) {
+            .main-content-row {
+                display: block;
+            }
+
+            .gauge-side {
+                width: 100%;
+                max-width: 100%;
+                position: static;
+                /* disable sticky on small screens */
+            }
+
+            .history-tables-col {
+                width: 100%;
+            }
+        }
+
+        /* Ensure the gauge card uses full width of the side column and aligns nicely */
+        .gauge-side .stat-card {
+            width: 100%;
+            flex: 0 0 220px;
+            /* slightly larger gauge */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.4rem;
+            /* added breathing room */
+            box-sizing: border-box;
+        }
+
+        /* top controls (table-toggle + gauge) */
+        .top-controls-row {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .top-controls-left {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .gauge-top {
+            flex: 0 0 260px;
+            max-width: 38%;
+            min-width: 220px;
+        }
+
+        @media (max-width: 900px) {
+            .top-controls-row {
+                display: block;
+            }
+
+            .gauge-top {
+                width: 100%;
+                max-width: 100%;
+            }
+        }
+
+        /* small bargraph inside the gauge column styling */
+        .gauge-bargraph {
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            /* allow child to shrink inside flex layout */
+        }
+
+        .gauge-bargraph .bar-chart {
+            min-height: 140px;
+            max-height: calc(100% - 240px);
+            /* subtract gauge card + gaps */
+            /* let the bar-chart fill remaining space in gauge column */
+            flex: 1 1 auto;
+            height: auto;
+            align-items: flex-end;
+            padding-bottom: 8px;
+            /* leave room for axis */
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            overflow-y: auto;
+        }
+
+        /* make axis visible for the compact chart and align labels */
+        .gauge-bargraph .bar-chart-axis {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 8px;
+            align-items: center;
+        }
+
+        .gauge-bargraph .bar-chart-axis .axis-label {
+            font-size: 0.78rem;
+            max-width: 72px;
+            white-space: normal;
+            text-align: center;
+            overflow: visible;
+            overflow-wrap: normal;
+            /* avoid awkward breaks */
+            word-break: normal;
+        }
+
+        /* use compact bar-items layout */
+        .gauge-bargraph .bar-items {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+            justify-content: center;
+            height: 100%;
+            width: 100%;
+            padding-left: 6px;
+            box-sizing: border-box;
+        }
+
+        /* slightly wider bars that fill the item container */
+        .gauge-bargraph .bar-item {
+            width: 36px;
+        }
+
+        .gauge-bargraph .bar-item .label {
+            font-size: 0.78rem;
+            max-width: 64px;
+        }
+
+        /* Hide the internal bar-item labels for the compact chart to avoid duplicates
+           (we'll show the axis labels instead) */
+        .gauge-bargraph .bar-item .label {
+            display: none;
+        }
+
+        .gauge-bargraph .bar-item .bar {
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+        }
+
+        .gauge-bargraph .bar-chart .bar-chart-yaxis {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        <!-- Sidebar Placeholder -->
+        <div id="sidebar-placeholder"></div>
+
+        <main class="main-wrapper">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="header-content">
+                    <h1><i class="fas fa-clipboard-list"></i> Attendance & Notifications</h1>
+                </div>
+            </header>
+
+
+            <section class="stats-section">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <i class="fas fa-calendar-day"></i>
+                        <div>
+                            <h3 id="today-attendance">0</h3>
+                            <p>Today's Attendance</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-user-check"></i>
+                        <div>
+                            <h3 id="present-students">0</h3>
+                            <p>Present Students</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-user-times"></i>
+                        <div>
+                            <h3 id="absent-students">0</h3>
+                            <p>Absent Students</p>
+                        </div>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- Tab Navigation and Filters (with Gauge) -->
+            <div class="top-controls-row">
+                <div class="top-controls-left">
+                    <!-- Tab Navigation and Filters -->
+                    <div class="table-toggle">
+                        <div class="tab-buttons">
+                            <button id="attendance-btn" class="active" onclick="showTable('attendance')">Attendance
+                                History</button>
+                            <button id="time-in-out-btn" onclick="showTable('time-in-out')">Time-In/Time-Out</button>
+                            <button id="notifications-btn" onclick="showTable('notifications')">Notifications
+                                History</button>
+                        </div>
+                        <div class="filters">
+                            <div class="name-filter">
+                                <label for="filter-name">Search by Name:</label>
+                                <input type="text" id="filter-name" placeholder="Enter student name"
+                                    oninput="filterByName()">
+                            </div>
+                            <div class="grade-filter">
+                                <label for="grade-filter">Filter by Grade:</label>
+                                <select id="grade-filter" onchange="filterByGrade()">
+                                    <option value="all">All Grades</option>
+                                    <option value="Junior Kinder">Junior Kinder</option>
+                                    <option value="Kinder">Kinder</option>
+                                    <option value="Grade 1">Grade 1</option>
+                                    <option value="Grade 2">Grade 2</option>
+                                    <option value="Grade 3">Grade 3</option>
+                                    <option value="Grade 4">Grade 4</option>
+                                    <option value="Grade 5">Grade 5</option>
+                                    <option value="Grade 6">Grade 6</option>
+                                </select>
+                            </div>
+                            <div class="status-filter">
+                                <label for="status-filter">Filter by Status:</label>
+                                <select id="status-filter" onchange="filterByStatus()">
+                                    <option value="all">All Status</option>
+                                    <option value="present">Present</option>
+                                    <option value="absent">Absent</option>
+                                    <option value="late">Late</option>
+                                    <option value="excused">Excused</option>
+                                </select>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Attendance Tab Content -->
+            <div class="main-content-row">
+                <div class="history-tables-col">
+                    <div class="history-tables-container" style="flex: 1 1 auto; overflow: auto; min-height: 0;">
+                        <div id="attendance-tab" class="overlapping-table active">
+                            <!-- RFID Scans Section -->
+                            <section class="rfid-scans-section" style="display: flex; flex-direction: column; height: 100%; min-height: 0;">
+                                <div class="section-header">
+                                    <h2 style="margin: 0; display: flex; align-items: center; flex: 1;"><i class="fas fa-id-card" style="margin-right: 0.5rem;"></i>RFID Scans Today</h2>
+                                    <div class="management-header">
+                                        <!-- Add controls here if needed -->
+                                    </div>
+                                </div>
+                                <div class="table-header">
+                                    <table class="rfid-scans-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Student Name</th>
+                                                <th>RFID Tag</th>
+                                                <th>Scan Time</th>
+                                                <th>Grade</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                    </table>
+                                </div>
+                                <div class="table-container" style="flex: 1 1 auto; min-height: 0; overflow-y: auto;">
+                                    <table class="rfid-scans-table" id="rfid-scans-table">
+                                        <tbody id="rfid-scans-tbody">
+                                            <tr class="empty-state">
+                                                <td colspan="5" style="text-align: center;">
+                                                    <i class="fas fa-spinner fa-spin"></i> Loading RFID scans...
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+                        </div>
+
+                        <!-- Time-In/Time-Out Tab Content -->
+                        <div id="time-in-out-tab" class="overlapping-table">
+                            <h3><i class="fas fa-clock"></i> Time-In and Time-Out Records</h3>
+                            <div class="time-tables-container" style="display: flex; gap: 1rem;">
+                                <!-- Time-In Table -->
+                                <div class="time-table" style="flex: 1;">
+                                    <h4>Time-In</h4>
+                                    <div class="table-scroll-wrapper">
+                                        <table class="rfid-scans-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Student Name</th>
+                                                    <th>RFID Tag</th>
+                                                    <th>Scan Time</th>
+                                                    <th>Grade</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="time-in-tbody">
+                                                <!-- Time-In records will be rendered here -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <!-- Time-Out Table -->
+                                <div class="time-table" style="flex: 1;">
+                                    <h4>Time-Out</h4>
+                                    <div class="table-scroll-wrapper">
+                                        <table class="rfid-scans-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Student Name</th>
+                                                    <th>RFID Tag</th>
+                                                    <th>Scan Time</th>
+                                                    <th>Grade</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="time-out-tbody">
+                                                <!-- Time-Out records will be rendered here -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notifications Tab Content -->
+                        <div id="notifications-tab" class="overlapping-table">
+
+                            <div class="content-section">
+                                <h2><i class="fas fa-history"></i> Notification sent </h2>
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Student Name</th>
+                                            <th>RFID</th>
+                                            <th>Message</th>
+                                            <th>Parent Phone</th>
+                                            <th>Timestamp</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="notification-table-body">
+                                        <!-- Notifications will be rendered here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                <aside class="gauge-side">
+                    <div class="stat-card gauge-card">
+                        <div style="flex: 1; display:flex; flex-direction:column; align-items:center;">
+                            <!-- Semi-circle gauge container: uses existing CSS in semi-circle-gauge.css -->
+                            <div class="semi-attendance-gauge-container">
+                                <!-- SVG semicircle gauge: foreground path animates stroke-dashoffset -->
+                                <svg class="semi-attendance-gauge-svg" viewBox="0 0 100 60"
+                                    preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                                    <!-- background track -->
+                                    <path class="semi-attendance-gauge-track" d="M 12 52 A 38 38 0 0 1 88 52"
+                                        fill="none" stroke-width="8" stroke-linecap="round" />
+                                    <!-- animated foreground path (semi arc) -->
+                                    <path id="semi-attendance-gauge-path" class="semi-attendance-gauge-path"
+                                        d="M 12 52 A 38 38 0 0 1 88 52" fill="none" stroke-width="8"
+                                        stroke-linecap="round" />
+                                </svg>
+                                <!-- Visible numeric text for the gauge. UpdateStats will update this element when present. -->
+                                <div id="semi-attendance-gauge-text" class="semi-attendance-gauge-text"
+                                    aria-live="polite">0%</div>
+                                <!-- Hidden compatibility element kept for backward compatibility with existing selectors -->
+                                <span id="attendance-rate" style="display:none;" aria-hidden="true">0%</span>
+                            </div>
+                            <p style="margin-top: 0.25rem;">Attendance Rate</p>
+                        </div>
+                    </div>
+
+                    <!-- Small section bar chart inside the gauge column -->
+                    <div class="bargraph-card gauge-bargraph" style="width:100%; margin-top: .75rem;">
+                        <div class="bargraph-header">
+                            <h3 style="font-size:.95rem; margin:0;">Present Students per Section</h3>
+                        </div>
+                        <div id="section-bar-chart" class="bar-chart" aria-live="polite"
+                            aria-label="Present students per section"></div>
+                        <div id="section-bar-chart-axis" class="bar-chart-axis"></div>
+                    </div>
+                </aside>
+        </main>
+    </div>
+
+    <!-- Hidden RFID input elements for global scanner functionality -->
+    <input type="text" id="rfidInput" style="opacity: 0; position: absolute;" autocomplete="off">
+    <div id="rfidCapture" contenteditable="true"
+        style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0; pointer-events: auto; background: transparent; border: none; outline: none; font-size: 0; line-height: 0; padding: 0; margin: 0; overflow: hidden;">
+    </div>
+
+    <script src="../js/sidebar.js"></script>
+    <script type="module" src="../js/section-bar-chart.js"></script>
+    <script type="module" src="../js/app-new.js"></script>
+    <script type="module" src="../js/scanner.js"></script>
+
+    <script>
+        let attendanceData = [];
+        let notificationsData = [];
+        let attendanceSortDirection = 'desc'; // 'asc' or 'desc'
+
+        // Load history on page load
+        document.addEventListener('DOMContentLoaded', function () {
+            loadHistory();
+            // Initialize with attendance tab active
+            showTable('attendance');
+        });
+
+        async function renderAttendanceHistory(filterDate = null, filterName = null, filterGrade = 'all', filterStatus = 'all') {
+            const tbody = document.getElementById('rfid-scans-tbody');
+
+            // Import system clock for consistent timestamping
+            const { default: systemClock } = await import('../js/clock-api.js');
+
+            let filteredData = attendanceData;
+
+            if (filterDate) {
+                filteredData = filteredData.filter(record => {
+                    const recordDate = record.timestamp ? new Date(record.timestamp).toISOString().split('T')[0] : null;
+                    return recordDate === filterDate;
+                });
+            }
+
+            if (filterName) {
+                filteredData = filteredData.filter(record => {
+                    const studentName = record.student_name || '';
+                    return studentName.toLowerCase().includes(filterName.toLowerCase());
+                });
+            }
+
+            if (filterGrade && filterGrade !== 'all') {
+                filteredData = filteredData.filter(record => record.grade === filterGrade);
+            }
+
+            if (filterStatus && filterStatus !== 'all') {
+                filteredData = filteredData.filter(record => record.status === filterStatus);
+            }
+
+            if (!filteredData || filteredData.length === 0) {
+                tbody.innerHTML = '<tr class="empty-state"><td colspan="5" style="text-align:center;"><i class="fas fa-calendar-times"></i> No attendance records found for the selected filters</td></tr>';
+                // Update the chart to reflect empty results (zero counts for all grades)
+                if (typeof window !== 'undefined' && window.SectionBarChart) {
+                    try {
+                        window.SectionBarChart.render('section-bar-chart', [], { max: 20, order: ['Junior Kinder', 'Kinder', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'] });
+                    } catch (err) { console.warn('Error updating chart with empty results', err); }
+                }
+                return;
+            }
+
+            // Sort data by timestamp
+            const sortedData = [...filteredData].sort((a, b) => {
+                const dateA = new Date(a.timestamp || 0);
+                const dateB = new Date(b.timestamp || 0);
+                return attendanceSortDirection === 'asc' ? dateA - dateB : dateB - dateA;
+            });
+
+            let html = '';
+
+            sortedData.forEach(record => {
+                const statusClass = record.status === 'present' ? 'status-present' : record.status === 'absent' ? 'status-absent' : record.status === 'late' ? 'status-late' : 'status-excused';
+                const statusIcon = record.status === 'present' ? 'check' : record.status === 'absent' ? 'times' : record.status === 'late' ? 'clock' : 'user-check';
+                const formattedTimestamp = record.timestamp ? systemClock.formatTimestamp(record.timestamp, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                }) + ' ' + systemClock.formatTimestamp(record.timestamp, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false
+                }) : 'N/A';
+
+                html += `
+                    <tr>
+                        <td>${record.student_name || 'Unknown'}</td>
+                        <td><code>${record.rfid_tag || 'N/A'}</code></td>
+                        <td>${formattedTimestamp}</td>
+                        <td>${record.grade || 'N/A'}</td>
+                        <td><span class="status-${statusClass}"><i class="fas fa-${statusIcon}"></i> ${record.status || 'Unknown'}</span></td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = html;
+            // Also update the compact bar graph using the visible attendance data in the table
+            if (typeof window !== 'undefined' && window.SectionBarChart) {
+                try {
+                    // Ensure each attendance record has a normalized grade value. Sometimes
+                    // the record might not include `grade` (it may only have student_id).
+                    const enriched = (filteredData || []).map(rec => {
+                        const r = Object.assign({}, rec);
+                        if ((!r.grade || r.grade === '') && (typeof window !== 'undefined') && Array.isArray(window.students)) {
+                            const s = window.students.find(st => String(st.id) === String(r.student_id));
+                            if (s && s.grade) r.grade = s.grade;
+                        }
+                        return r;
+                    });
+                    // Optional debug: log counts when enabled
+                    try {
+                        if (window.SectionBarChart && typeof window.SectionBarChart.computeCounts === 'function') {
+                            const dcounts = window.SectionBarChart.computeCounts(enriched);
+                            console.debug('Bar graph input counts (enriched):', dcounts);
+                            console.debug('Total present (enriched):', dcounts.reduce((s, c) => s + c.count, 0));
+                        }
+                    } catch (e) { console.warn('Bargraph debug computeCounts failure', e); }
+                    // Render the chart using the visible table rows.
+                    window.SectionBarChart.render('section-bar-chart', enriched, { max: 20, debug: true, order: ['Junior Kinder', 'Kinder', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'] });
+                } catch (err) { console.warn('Error updating chart with visible table rows', err); }
+            }
+        }
+
+        async function renderNotificationsHistory(filterDate = null, filterName = null) {
+            const tbody = document.getElementById('notification-table-body');
+
+            // Import system clock for consistent timestamping
+            const { default: systemClock } = await import('../js/clock-api.js');
+
+            let filteredData = notificationsData;
+
+            if (filterDate) {
+                filteredData = filteredData.filter(notification => {
+                    const notificationDate = notification.timestamp ? new Date(notification.timestamp).toISOString().split('T')[0] : null;
+                    return notificationDate === filterDate;
+                });
+            }
+
+            if (filterName) {
+                filteredData = filteredData.filter(notification => {
+                    const studentName = notification.student_name || '';
+                    return studentName.toLowerCase().includes(filterName.toLowerCase());
+                });
+            }
+
+            if (!filteredData || filteredData.length === 0) {
+                tbody.innerHTML = '<tr class="empty-state"><td colspan="6" style="text-align:center;"><i class="fas fa-envelope-open-text"></i> No SMS notifications found for the selected filters</td></tr>';
+                return;
+            }
+
+            let html = '';
+
+            filteredData.forEach(notification => {
+                const formattedDate = notification.timestamp ? systemClock.formatTimestamp(notification.timestamp, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                }) : 'N/A';
+                const formattedTime = notification.timestamp ? systemClock.formatTimestamp(notification.timestamp, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false
+                }) : 'N/A';
+
+                html += `
+                    <tr>
+                        <td>${notification.student_name || 'Unknown'}</td>
+                        <td><code>${notification.student_rfid || 'N/A'}</code></td>
+                        <td>${notification.message || 'N/A'}</td>
+                        <td>${notification.parent_phone || 'N/A'}</td>
+                        <td>${formattedDate} ${formattedTime}</td>
+                        <td><span class="status-badge processed"><i class="fas fa-check"></i> ${notification.status || 'sent'}</span></td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = html;
+        }
+
+
+
+        function sortAttendance() {
+            attendanceSortDirection = attendanceSortDirection === 'asc' ? 'desc' : 'asc';
+            const selectedDate = document.getElementById('filter-date').value;
+            const selectedName = document.getElementById('filter-name').value;
+            renderAttendanceHistory(selectedDate, selectedName);
+            // `renderAttendanceHistory` will update the chart for the visible table rows
+        }
+
+        function filterByDate() {
+            const selectedDate = document.getElementById('filter-date').value;
+            const selectedName = document.getElementById('filter-name').value;
+            const selectedGrade = document.getElementById('grade-filter').value;
+            renderAttendanceHistory(selectedDate, selectedName, selectedGrade);
+            renderNotificationsHistory(selectedDate, selectedName);
+            // Chart rendering triggered via renderAttendanceHistory; no direct chart call required
+        }
+
+        function filterByName() {
+            const selectedName = document.getElementById('filter-name').value;
+            const selectedDate = document.getElementById('filter-date').value;
+            const selectedGrade = document.getElementById('grade-filter').value;
+            renderAttendanceHistory(selectedDate, selectedName, selectedGrade);
+            renderNotificationsHistory(selectedDate, selectedName);
+            // Also update time-in/out tables if the tab is active
+            if (document.getElementById('time-in-out-tab').classList.contains('active')) {
+                renderTimeInOutTables(selectedName);
+            }
+            // Chart rendering triggered via renderAttendanceHistory; no direct chart call required
+        }
+
+        function filterByGrade() {
+            const selectedGrade = document.getElementById('grade-filter').value;
+            const selectedDate = document.getElementById('filter-date').value;
+            const selectedName = document.getElementById('filter-name').value;
+            renderAttendanceHistory(selectedDate, selectedName, selectedGrade);
+            // Chart rendering triggered via renderAttendanceHistory; no direct chart call required
+        }
+
+        // Attach event listener to grade filter dropdown (if present on this page)
+        const gradeFilterEl = document.getElementById('grade-filter');
+        if (gradeFilterEl) {
+            gradeFilterEl.addEventListener('change', filterByGrade);
+        }
+
+        async function renderTimeInOutTables(filterName = null) {
+            const timeInTbody = document.getElementById('time-in-tbody');
+            const timeOutTbody = document.getElementById('time-out-tbody');
+
+            try {
+                // Import system clock for consistent timestamping
+                const { default: systemClock } = await import('../js/clock-api.js');
+
+                // Fetch RFID scans data
+                const { fetchAttendanceHistory } = await import('../js/api.js');
+                const rfidScans = await fetchAttendanceHistory();
+
+                // Fetch students data for joining
+                const { fetchStudents } = await import('../js/api.js');
+                const students = await fetchStudents();
+
+                // Create student map
+                const studentMap = {};
+                students.forEach(student => {
+                    studentMap[student.rfid] = student;
+                });
+
+                // Process scans to get time-in and time-out per student per date
+                const studentDateScans = {};
+
+                rfidScans.forEach(scan => {
+                    const student = studentMap[scan.rfid_tag];
+                    if (!student) return;
+
+                    const scanDate = new Date(scan.scanned_at).toISOString().split('T')[0];
+                    const key = `${student.id}_${scanDate}`;
+
+                    if (!studentDateScans[key]) {
+                        studentDateScans[key] = {
+                            student: student,
+                            date: scanDate,
+                            scans: []
+                        };
+                    }
+                    studentDateScans[key].scans.push(scan);
+                });
+
+                // Calculate time-in and time-out
+                const timeInRecords = [];
+                const timeOutRecords = [];
+
+                Object.values(studentDateScans).forEach(({ student, date, scans }) => {
+                    if (scans.length === 0) return;
+
+                    // Sort scans by time
+                    scans.sort((a, b) => new Date(a.scanned_at) - new Date(b.scanned_at));
+
+                    // Time-in: first scan
+                    const timeInScan = scans[0];
+                    const timeInTime = new Date(timeInScan.scanned_at);
+                    const timeInHour = timeInTime.getHours();
+                    const timeInMinute = timeInTime.getMinutes();
+                    const timeInStatus = (timeInHour < 8 || (timeInHour === 8 && timeInMinute <= 0)) ? 'present' : 'late';
+
+                    timeInRecords.push({
+                        student_name: student.name,
+                        rfid_tag: student.rfid,
+                        grade: student.grade,
+                        scan_time: systemClock.formatTimestamp(timeInScan.scanned_at, {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                            hour12: false
+                        }),
+                        status: timeInStatus
+                    });
+
+                    // Time-out: last scan
+                    const timeOutScan = scans[scans.length - 1];
+                    const timeOutTime = new Date(timeOutScan.scanned_at);
+
+                    timeOutRecords.push({
+                        student_name: student.name,
+                        rfid_tag: student.rfid,
+                        grade: student.grade,
+                        scan_time: systemClock.formatTimestamp(timeOutScan.scanned_at, {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                            hour12: false
+                        }),
+                        status: 'present' // Assuming time-out is always present if scanned
+                    });
+                });
+
+                // Apply name filter
+                let filteredTimeIn = timeInRecords;
+                let filteredTimeOut = timeOutRecords;
+
+                if (filterName) {
+                    filteredTimeIn = timeInRecords.filter(record =>
+                        record.student_name.toLowerCase().includes(filterName.toLowerCase())
+                    );
+                    filteredTimeOut = timeOutRecords.filter(record =>
+                        record.student_name.toLowerCase().includes(filterName.toLowerCase())
+                    );
+                }
+
+                // Render Time-In table
+                timeInTbody.innerHTML = filteredTimeIn.length > 0 ? filteredTimeIn.map(record => `
+                    <tr>
+                        <td>${record.student_name}</td>
+                        <td><code>${record.rfid_tag}</code></td>
+                        <td>${record.scan_time}</td>
+                        <td>${record.grade}</td>
+                        <td><span class="status-${record.status}"><i class="fas fa-${record.status === 'present' ? 'check' : 'clock'}"></i> ${record.status}</span></td>
+                    </tr>
+                `).join('') : '<tr class="empty-state"><td colspan="5" style="text-align:center;"><i class="fas fa-clock"></i> No time-in records found</td></tr>';
+
+                // Render Time-Out table
+                timeOutTbody.innerHTML = filteredTimeOut.length > 0 ? filteredTimeOut.map(record => `
+                    <tr>
+                        <td>${record.student_name}</td>
+                        <td><code>${record.rfid_tag}</code></td>
+                        <td>${record.scan_time}</td>
+                        <td>${record.grade}</td>
+                        <td><span class="status-present"><i class="fas fa-check"></i> ${record.status}</span></td>
+                    </tr>
+                `).join('') : '<tr class="empty-state"><td colspan="5" style="text-align:center;"><i class="fas fa-clock"></i> No time-out records found</td></tr>';
+
+            } catch (error) {
+                console.error('Error rendering time-in/out tables:', error);
+                timeInTbody.innerHTML = '<tr class="empty-state"><td colspan="5" style="text-align:center;"><i class="fas fa-exclamation-triangle"></i> Error loading time-in records</td></tr>';
+                timeOutTbody.innerHTML = '<tr class="empty-state"><td colspan="5" style="text-align:center;"><i class="fas fa-exclamation-triangle"></i> Error loading time-out records</td></tr>';
+            }
+        }
+
+        async function loadNotificationsData() {
+            try {
+                const { fetchNotifications } = await import('../js/api.js');
+                notificationsData = await fetchNotifications();
+                console.log('Loaded notifications data:', notificationsData);
+            } catch (error) {
+                console.error('Error loading notifications data:', error);
+                notificationsData = [];
+            }
+        }
+
+        async function showTable(tableType) {
+            // Update button states
+            document.getElementById('attendance-btn').classList.remove('active');
+            document.getElementById('time-in-out-btn').classList.remove('active');
+            document.getElementById('notifications-btn').classList.remove('active');
+
+            // Update table visibility
+            document.getElementById('attendance-tab').classList.remove('active');
+            document.getElementById('time-in-out-tab').classList.remove('active');
+            document.getElementById('notifications-tab').classList.remove('active');
+
+            if (tableType === 'attendance') {
+                document.getElementById('attendance-btn').classList.add('active');
+                document.getElementById('attendance-tab').classList.add('active');
+            } else if (tableType === 'time-in-out') {
+                document.getElementById('time-in-out-btn').classList.add('active');
+                document.getElementById('time-in-out-tab').classList.add('active');
+                renderTimeInOutTables(); // Render the time-in/out tables
+            } else if (tableType === 'notifications') {
+                document.getElementById('notifications-btn').classList.add('active');
+                document.getElementById('notifications-tab').classList.add('active');
+                // Load and render notifications from student_sms table
+                await loadNotificationsData();
+                renderNotificationsHistory();
+            }
+        }
+        // Listen to storage events for updates from other tabs (e.g. scanner/supabase updates)
+        window.addEventListener('storage', function (e) {
+            if (e.key === 'attendanceUpdated') {
+                // Refresh history & chart
+                loadHistory();
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Testing Interface</title>
+    <link rel="stylesheet" href="/src/css/modern-styles.css">
+    <style>
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .test-section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .test-button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .test-button:hover {
+            background-color: #0056b3;
+        }
+        .test-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .test-button.success {
+            background-color: #28a745;
+        }
+        .test-button.danger {
+            background-color: #dc3545;
+        }
+        .test-button.warning {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        .log-area {
+            width: 100%;
+            height: 300px;
+            background-color: #f8f9fa;
+            border: 1px solid #ddd;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            overflow-y: auto;
+            border-radius: 4px;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-connected {
+            background-color: #28a745;
+        }
+        .status-disconnected {
+            background-color: #dc3545;
+        }
+        .status-testing {
+            background-color: #ffc107;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .form-group textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+        .test-results {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        .test-results.success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .test-results.error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .test-results.warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #f0f0f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+            display: none;
+        }
+        .progress-fill {
+            height: 100%;
+            background-color: #007bff;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .tab-container {
+            margin-bottom: 20px;
+        }
+        .tab-buttons {
+            display: flex;
+            border-bottom: 1px solid #ddd;
+        }
+        .tab-button {
+            background: none;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-button.active {
+            border-bottom-color: #007bff;
+            color: #007bff;
+            font-weight: bold;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Advanced Testing Interface</h1>
+
+        <div class="tab-container">
+            <div class="tab-buttons">
+                <button class="tab-button active" data-tab="arduino">Arduino/SMS Testing</button>
+                <button class="tab-button" data-tab="rfid">RFID Testing</button>
+                <button class="tab-button" data-tab="system">System Testing</button>
+            </div>
+
+            <!-- Arduino/SMS Testing Tab -->
+            <div id="arduino-tab" class="tab-content active">
+                <div class="test-section">
+                    <h3>Arduino Connection Status</h3>
+                    <p><span id="arduino-status-indicator" class="status-indicator status-disconnected"></span>
+                    <span id="arduino-status-text">Disconnected</span></p>
+                    <button id="check-arduino-port-btn" class="test-button">Check Port Availability</button>
+                    <button id="connect-arduino-btn" class="test-button">Connect to Arduino</button>
+                    <button id="disconnect-arduino-btn" class="test-button" disabled>Disconnect</button>
+                </div>
+
+                <div class="test-section">
+                    <h3>Arduino Communication Tests</h3>
+                    <button id="ping-arduino-btn" class="test-button" disabled>Send AT Ping</button>
+                    <button id="check-network-btn" class="test-button" disabled>Check Network Registration</button>
+                    <button id="check-signal-btn" class="test-button" disabled>Check Signal Quality</button>
+                    <button id="clear-arduino-log-btn" class="test-button">Clear Log</button>
+                    <div class="progress-bar" id="arduino-progress">
+                        <div class="progress-fill"></div>
+                    </div>
+                    <div id="arduino-test-results" class="test-results"></div>
+                </div>
+
+                <div class="test-section">
+                    <h3>SMS Testing</h3>
+                    <div class="form-group">
+                        <label for="sms-phone-input">Phone Number:</label>
+                        <input type="tel" id="sms-phone-input" placeholder="+639xxxxxxxxx" value="+639123456789">
+                    </div>
+                    <div class="form-group">
+                        <label for="sms-message-input">Message:</label>
+                        <textarea id="sms-message-input" placeholder="Enter your SMS message here..." rows="3">Test SMS from Advanced Testing Interface</textarea>
+                    </div>
+                    <button id="send-sms-btn" class="test-button" disabled>Send SMS</button>
+                    <button id="test-sms-sequence-btn" class="test-button" disabled>Test SMS Sequence</button>
+                    <div class="progress-bar" id="sms-progress">
+                        <div class="progress-fill"></div>
+                    </div>
+                    <div id="sms-test-results" class="test-results"></div>
+                </div>
+
+                <div class="test-section">
+                    <h3>Arduino Communication Log</h3>
+                    <div id="arduino-log-area" class="log-area"></div>
+                </div>
+            </div>
+
+            <!-- RFID Testing Tab -->
+            <div id="rfid-tab" class="tab-content">
+                <div class="test-section">
+                    <h3>RFID System Status</h3>
+                    <p><span id="rfid-status-indicator" class="status-indicator status-disconnected"></span>
+                    <span id="rfid-status-text">Not Connected</span></p>
+                    <button id="check-rfid-status-btn" class="test-button">Check RFID Status</button>
+                    <button id="start-rfid-scan-btn" class="test-button">Start RFID Scan</button>
+                    <button id="stop-rfid-scan-btn" class="test-button" disabled>Stop RFID Scan</button>
+                </div>
+
+                <div class="test-section">
+                    <h3>RFID Tests</h3>
+                    <button id="test-rfid-connection-btn" class="test-button">Test RFID Connection</button>
+                    <button id="test-rfid-read-btn" class="test-button">Test RFID Read</button>
+                    <button id="clear-rfid-log-btn" class="test-button">Clear Log</button>
+                    <div class="progress-bar" id="rfid-progress">
+                        <div class="progress-fill"></div>
+                    </div>
+                    <div id="rfid-test-results" class="test-results"></div>
+                </div>
+
+                <div class="test-section">
+                    <h3>RFID Communication Log</h3>
+                    <div id="rfid-log-area" class="log-area"></div>
+                </div>
+            </div>
+
+            <!-- System Testing Tab -->
+            <div id="system-tab" class="tab-content">
+                <div class="test-section">
+                    <h3>System Health Tests</h3>
+                    <button id="test-database-btn" class="test-button">Test Database Connection</button>
+                    <button id="test-api-endpoints-btn" class="test-button">Test API Endpoints</button>
+                    <button id="test-file-system-btn" class="test-button">Test File System</button>
+                    <button id="run-full-system-test-btn" class="test-button warning">Run Full System Test</button>
+                    <div class="progress-bar" id="system-progress">
+                        <div class="progress-fill"></div>
+                    </div>
+                    <div id="system-test-results" class="test-results"></div>
+                </div>
+
+                <div class="test-section">
+                    <h3>System Logs</h3>
+                    <div id="system-log-area" class="log-area"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/src/js/advanced-testing.js"></script>
+</body>
+</html>

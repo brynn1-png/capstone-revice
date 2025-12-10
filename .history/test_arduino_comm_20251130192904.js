@@ -1,0 +1,99 @@
+import { SerialPort } from 'serialport';
+import { ReadlineParser } from '@serialport/parser-readline';
+
+async function testArduinoCommunication() {
+    console.log('🔍 Testing Arduino Communication...\n');
+
+    try {
+        // List available ports
+        const ports = await SerialPort.list();
+        console.log('📋 Available serial ports:');
+        ports.forEach(port => {
+            console.log(`  - ${port.path}: ${port.manufacturer || 'Unknown'} (${port.productId || 'N/A'})`);
+        });
+        console.log('');
+
+        // Find Arduino port
+        const arduinoPort = ports.find(port =>
+            port.manufacturer && port.manufacturer.toLowerCase().includes('arduino') ||
+            port.path.includes('COM') && port.path.match(/COM\d+/) ||
+            port.path.includes('ttyACM') ||
+            port.path.includes('ttyUSB')
+        );
+
+        if (!arduinoPort) {
+            console.log('❌ No Arduino device found!');
+            console.log('💡 Make sure:');
+            console.log('   - Arduino is connected via USB');
+            console.log('   - Arduino firmware is uploaded');
+            console.log('   - USB drivers are installed');
+            return;
+        }
+
+        console.log(`✅ Found Arduino on port: ${arduinoPort.path}`);
+        console.log('🔌 Attempting to connect...\n');
+
+        // Try to connect to Arduino
+        const port = new SerialPort({
+            path: arduinoPort.path,
+            baudRate: 9600,
+            dataBits: 8,
+            parity: 'none',
+            stopBits: 1,
+            autoOpen: false
+        });
+
+        const parser = new ReadlineParser({ delimiter: '\n' });
+
+        return new Promise((resolve) => {
+            port.open((err) => {
+                if (err) {
+                    console.log(`❌ Failed to open port: ${err.message}`);
+                    resolve();
+                    return;
+                }
+
+                console.log('✅ Serial port opened successfully');
+                port.pipe(parser);
+
+                // Set up response handler
+                parser.on('data', (data) => {
+                    const response = data.trim();
+                    console.log(`📥 Arduino: ${response}`);
+                });
+
+                // Test communication with AT command
+                console.log('📤 Sending test command: AT');
+                port.write('AT\r\n', (err) => {
+                    if (err) {
+                        console.log(`❌ Failed to send command: ${err.message}`);
+                        port.close();
+                        resolve();
+                        return;
+                    }
+
+                    console.log('⏳ Waiting for response...\n');
+
+                    // Wait for response or timeout
+                    setTimeout(() => {
+                        console.log('✅ Communication test completed');
+                        port.close();
+                        resolve();
+                    }, 3000);
+                });
+            });
+        });
+
+    } catch (error) {
+        console.log(`❌ Error during testing: ${error.message}`);
+    }
+}
+
+// Run the test
+testArduinoCommunication().then(() => {
+    console.log('\n🏁 Test completed');
+    process.exit(0);
+}).catch((error) => {
+    console.log(`💥 Test failed: ${error.message}`);
+    process.exit(1);
+});

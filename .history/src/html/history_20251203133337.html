@@ -1,0 +1,845 @@
+    <!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>History - JAJ Attendance System</title>
+    <link rel="stylesheet" href="../css/modern-styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <script>
+        // Apply saved theme immediately to prevent flash
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <!-- Authentication check - prevent content flashing -->
+    <script type="module">
+        import { isLoggedIn, redirectToLogin } from '../js/auth.js';
+        if (!isLoggedIn()) {
+            redirectToLogin();
+        }
+    </script>
+    <style>
+        .history-section {
+            margin-bottom: 2rem;
+        }
+
+        #attendance-history {
+            /* Remove scrolling from this container */
+            /* max-height: 400px; */
+            /* overflow-y: auto; */
+            display: block;
+        }
+
+        #attendance-history .table-scroll-wrapper,
+        #notifications-history .table-scroll-wrapper {
+            max-height: 400px;
+            overflow-y: auto;
+            display: block;
+        }
+
+        #attendance-history table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        #attendance-history thead th {
+            position: sticky;
+            top: 0;
+            background: var(--bg-secondary);
+            z-index: 2;
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .date-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .date-filter label {
+            font-weight: 500;
+        }
+
+        .date-filter input {
+            padding: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .name-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .name-filter label {
+            font-weight: 500;
+        }
+
+        .name-filter input {
+            padding: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .grade-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .grade-filter label {
+            font-weight: 500;
+        }
+
+        .grade-filter select {
+            padding: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .status-filter {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-filter label {
+            font-weight: 500;
+        }
+
+        .status-filter select {
+            padding: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .filters {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .history-table th,
+        .history-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .history-table th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+        }
+
+        .status-present {
+            color: var(--success-color);
+            font-weight: 500;
+        }
+
+        .status-absent {
+            color: var(--danger-color);
+            font-weight: 500;
+        }
+
+        .status-late {
+            color: var(--warning-color);
+            font-weight: 500;
+        }
+
+        .status-excused {
+            color: var(--info-color);
+            font-weight: 500;
+        }
+
+        .day-group {
+            margin-bottom: 2rem;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+
+        .day-header {
+            background: var(--bg-secondary);
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+        }
+
+        .loading-state {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .loading-state i {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .tab-buttons {
+            display: flex;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .tab-btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+        }
+
+        .tab-btn:hover {
+            color: var(--primary-color);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .main-content {
+            background: white;
+            background: var(--bg-color)
+        }
+
+        .history-tables-container {
+            position: relative;
+            margin-bottom: 1.5rem;
+        }
+
+        .overlapping-table {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            padding: 1.5rem;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .overlapping-table h3 {
+            margin: 0 0 1rem 0;
+            color: var(--text-primary);
+            font-size: 1.25rem;
+            font-weight: 600;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 0.5rem;
+        }
+
+        .overlapping-table:not(.active) {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(10px);
+        }
+
+        .overlapping-table.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+            z-index: 10;
+        }
+
+        .table-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 0.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .table-toggle button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: var(--radius-md);
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .table-toggle button.active {
+            background: var(--primary-color);
+            color: white;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .table-toggle button:hover:not(.active) {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        /* Scoped style overrides to make history page components smaller */
+        .notification-table {
+            font-size: 0.85rem !important;
+        }
+
+        .notification-table th,
+        .notification-table td {
+            padding: 0.4rem 0.35rem !important;
+        }
+
+        .table-toggle {
+            margin-bottom: 0.75rem !important;
+        }
+
+        .table-toggle button {
+            padding: 0.4rem 0.7rem !important;
+            font-size: 0.75rem !important;
+        }
+
+        .history-section {
+            margin-bottom: 1rem !important;
+        }
+
+        .history-tables-container {
+            margin-bottom: 1rem !important;
+        }
+    </style>
+
+<body>
+    <div class="app-wrapper">
+        <!-- Sidebar Placeholder -->
+        <div id="sidebar-placeholder"></div>
+
+        <main class="main-wrapper">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="header-content">
+                    <h1><i class="fas fa-history"></i> History</h1>
+                </div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="main-content">
+                <!-- Table Toggle Buttons -->
+                <div class="table-toggle">
+                    <div class="tab-buttons">
+                        <button id="attendance-btn" class="tab-btn active" onclick="showTable('attendance')">
+                            Attendance History
+                        </button>
+                        <button id="notifications-btn" class="tab-btn" onclick="showTable('notifications')">
+                            Notifications History
+                        </button>
+                    </div>
+                    <div class="filters">
+                        <div class="name-filter">
+                            <label for="filter-name">Search by Name:</label>
+                            <input type="text" id="filter-name" placeholder="Enter student name"
+                                oninput="filterByName()" />
+                        </div>
+                        <div class="grade-filter">
+                            <label for="grade-filter">Filter by Grade:</label>
+                            <select id="grade-filter" onchange="filterByGrade()">
+                                <option value="all">All Grades</option>
+                                <option value="Junior Kinder">Junior Kinder</option>
+                                <option value="Kinder">Kinder</option>
+                                <option value="Grade 1">Grade 1</option>
+                                <option value="Grade 2">Grade 2</option>
+                                <option value="Grade 3">Grade 3</option>
+                                <option value="Grade 4">Grade 4</option>
+                                <option value="Grade 5">Grade 5</option>
+                                <option value="Grade 6">Grade 6</option>
+                            </select>
+                        </div>
+                        <div class="status-filter">
+                            <label for="status-filter">Filter by Status:</label>
+                            <select id="status-filter" onchange="filterByStatus()">
+                                <option value="all">All Status</option>
+                                <option value="present">Present</option>
+                                <option value="absent">Absent</option>
+                                <option value="late">Late</option>
+                                <option value="excused">Excused</option>
+                            </select>
+                        </div>
+                        <div class="date-filter">
+                            <label for="filter-date">Filter by Date:</label>
+                            <input type="text" id="filter-date" placeholder="Select date" />
+                        </div>
+                        <button id="export-excel-btn" class="btn btn-primary" onclick="exportToExcel()">
+                            <i class="fas fa-file-excel"></i> Export to Excel
+                        </button>
+                    </div>
+                </div>
+
+                <!-- History Tables Container -->
+                <div class="history-tables-container">
+                    <!-- Attendance History Tab -->
+                    <div id="attendance-tab" class="overlapping-table active">
+                        <h3><i class="fas fa-calendar-check"></i> Attendance Records</h3>
+                        <div id="attendance-history" class="history-section">
+                            <!-- Attendance history table will be rendered here -->
+                        </div>
+                    </div>
+
+                    <!-- Notifications History Tab -->
+                    <div id="notifications-tab" class="overlapping-table">
+                        <h3><i class="fas fa-envelope"></i> SMS Notifications</h3>
+                        <div id="notifications-history" class="history-section">
+                            <!-- Notifications history table will be rendered here -->
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </main>
+
+        <!-- Hidden RFID input elements for global scanner functionality -->
+        <input type="text" id="rfidInput" style="opacity: 0; position: absolute;" autocomplete="off"
+            oninput="filterByName()" />
+        <div id="rfidCapture" contenteditable="true"
+            style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0; pointer-events: auto; background: transparent; border: none; outline: none; font-size: 0; line-height: 0; padding: 0; margin: 0; overflow: hidden;">
+        </div>
+    </div>
+    <script src="../js/ui.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script type="module" src="../js/scanner.js"></script>
+    <script type="module" src="../js/supabase-config.js"></script>
+    <script type="module" src="../js/auth.js"></script>
+    <script type="module" src="../js/api.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script>let attendanceData = [];
+        let notificationsData = [];
+        let attendanceSortDirection = 'desc'; // 'asc' or 'desc'
+
+        // Initialize Flatpickr calendar
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('Initializing Flatpickr...');
+            const dateInput = document.getElementById('filter-date');
+            if (dateInput) {
+                flatpickr(dateInput, {
+                    dateFormat: "Y-m-d",
+                    onChange: function(selectedDates, dateStr, instance) {
+                        console.log('Date selected:', dateStr);
+                        filterByDate();
+                    }
+                });
+                console.log('Flatpickr initialized successfully.');
+            } else {
+                console.error('Date input not found.');
+            }
+            loadHistory();
+        });
+
+        async function loadHistory() {
+            try {
+
+                // Load attendance records data for attendance history from Supabase
+                try {
+                    const {
+                        fetchAttendanceRecords
+                    }
+
+                        = await import('../js/api.js');
+                    const data = await fetchAttendanceRecords();
+                    attendanceData = Array.isArray(data) ? data : [];
+                }
+
+                catch (fetchError) {
+                    console.warn('Failed to fetch attendance history data:', fetchError);
+                    attendanceData = [];
+                }
+
+                // Load notifications data from Supabase
+                try {
+                    const {
+                        fetchSmsHistory
+                    }
+
+                        = await import('../js/api.js');
+                    const allNotifications = await fetchSmsHistory();
+                    notificationsData = Array.isArray(allNotifications) ? allNotifications : [];
+                }
+
+                catch (notificationError) {
+                    console.warn('Failed to fetch notifications:', notificationError);
+                    notificationsData = [];
+                }
+
+                await renderAttendanceHistory();
+                await renderNotificationsHistory();
+            }
+
+            catch (error) {
+                console.error('Error loading history:', error);
+                // Ensure data arrays are arrays even if fetch fails
+                attendanceData = [];
+                notificationsData = [];
+
+                await renderAttendanceHistory();
+                await renderNotificationsHistory();
+            }
+        }
+
+        async function renderAttendanceHistory(filterDate = null, filterName = null, filterGrade = 'all', filterStatus = 'all') {
+            const container = document.getElementById('attendance-history');
+
+            // Import system clock for consistent timestamping
+            const { default: systemClock } = await import('../js/clock-api.js');
+
+            let filteredData = attendanceData;
+
+            if (filterDate) {
+                filteredData = attendanceData.filter(record => {
+                    const recordDate = record.timestamp ? new Date(record.timestamp).toISOString().split('T')[0] : null;
+                    return recordDate === filterDate;
+                });
+            }
+
+            if (filterName) {
+                filteredData = filteredData.filter(record => {
+                    const studentName = record.student_name || '';
+                    return studentName.toLowerCase().includes(filterName.toLowerCase());
+                });
+            }
+
+            if (filterGrade && filterGrade !== 'all') {
+                filteredData = filteredData.filter(record => record.grade === filterGrade);
+            }
+
+            if (filterStatus && filterStatus !== 'all') {
+                filteredData = filteredData.filter(record => record.status === filterStatus);
+            }
+
+            if (!filteredData || filteredData.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-calendar-times"></i><p>No attendance records found for the selected date</p></div>';
+                return;
+            }
+
+            // Sort data by timestamp
+            const sortedData = [...filteredData].sort((a, b) => {
+                const dateA = new Date(a.timestamp || 0);
+                const dateB = new Date(b.timestamp || 0);
+                return attendanceSortDirection === 'asc' ? dateA - dateB : dateB - dateA;
+            });
+
+            const sortIcon = attendanceSortDirection === 'asc' ? 'fa-sort-up' : 'fa-sort-down';
+
+            let tableHtml = `<div class="table-scroll-wrapper"><table class="notification-table">
+                <thead>
+                    <tr>
+                        <th><i class="fas fa-user"></i>Student Name</th>
+                        <th><i class="fas fa-id-card"></i>RFID Tag</th>
+                        <th><i class="fas fa-graduation-cap"></i>Grade</th>
+                        <th onclick="sortAttendance()" style="cursor: pointer;">
+                            <i class="fas fa-clock"></i>Recorded At <i class="fas ${sortIcon}"></i>
+                        </th>
+                        <th><i class="fas fa-check-circle"></i>Status</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+            sortedData.forEach(record => {
+                const statusClass = record.status === 'present' ? 'present' : record.status === 'absent' ? 'absent' : record.status === 'late' ? 'late' : 'excused';
+                const statusIcon = record.status === 'present' ? 'check' : record.status === 'absent' ? 'times' : record.status === 'late' ? 'clock' : 'user-check';
+
+                const formattedTimestamp = record.timestamp ? systemClock.formatTimestamp(record.timestamp, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false
+                }) : 'N/A';
+
+                tableHtml += `<tr>
+                    <td>${record.student_name || 'Unknown'}</td>
+                    <td><code>${record.rfid_tag || 'N/A'}</code></td>
+                    <td>${record.grade || 'N/A'}</td>
+                    <td>${formattedTimestamp}</td>
+                    <td><span class="status-badge ${statusClass}"><i class="fas fa-${statusIcon}"></i> ${record.status || 'Unknown'}</span></td>
+                </tr>`;
+            });
+
+            tableHtml += `</tbody></table></div>`;
+
+            container.innerHTML = tableHtml;
+        }
+
+        async function renderNotificationsHistory(filterDate = null, filterName = null) {
+            const container = document.getElementById('notifications-history');
+
+            // Import system clock for consistent timestamping
+            const { default: systemClock } = await import('../js/clock-api.js');
+
+            let filteredData = notificationsData;
+
+            if (filterDate) {
+                filteredData = notificationsData.filter(notification => {
+                    const notificationDate = notification.sent_at ? new Date(notification.sent_at).toISOString().split('T')[0] : null;
+                    return notificationDate === filterDate;
+                });
+            }
+
+            if (filterName) {
+                filteredData = filteredData.filter(notification => {
+                    const studentName = notification.student_name || '';
+                    return studentName.toLowerCase().includes(filterName.toLowerCase());
+                });
+            }
+
+            if (!filteredData || filteredData.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-envelope-open-text"></i><p>No SMS notifications found for the selected date</p></div>';
+                return;
+            }
+
+            let tableHtml = `<div class="table-scroll-wrapper"><table class="notification-table">
+                <thead>
+                    <tr>
+                        <th><i class="fas fa-user"></i>Student Name</th>
+                        <th><i class="fas fa-id-card"></i>RFID</th>
+                        <th><i class="fas fa-graduation-cap"></i>Grade</th>
+                        <th><i class="fas fa-phone"></i>Parent Phone</th>
+                        <th><i class="fas fa-bell"></i>Type</th>
+                        <th><i class="fas fa-comment"></i>Message</th>
+                        <th><i class="fas fa-clock"></i>Sent At</th>
+                        <th><i class="fas fa-paper-plane"></i>Status</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+            filteredData.forEach(notification => {
+                const formattedDate = notification.sent_at ? systemClock.formatTimestamp(notification.sent_at, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                }) : 'N/A';
+
+                const formattedTime = notification.sent_at ? systemClock.formatTimestamp(notification.sent_at, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false
+                }) : 'N/A';
+
+                const notificationType = notification.notification_type || 'general';
+                const typeIcon = notificationType === 'time_in' ? 'sign-in-alt' : notificationType === 'time_out' ? 'sign-out-alt' : 'bell';
+                const statusClass = notification.status === 'sent' ? 'processed' : notification.status === 'pending' ? 'pending' : 'failed';
+                const statusIcon = notification.status === 'sent' ? 'check' : notification.status === 'pending' ? 'clock' : 'times';
+
+                tableHtml += `<tr>
+                    <td>${notification.student_name || 'Unknown'}</td>
+                    <td><code>${notification.student_rfid || 'N/A'}</code></td>
+                    <td>${notification.grade || 'N/A'}</td>
+                    <td>${notification.parent_phone || 'N/A'}</td>
+                    <td><i class="fas fa-${typeIcon}"></i> ${notificationType}</td>
+                    <td>${notification.message || 'N/A'}</td>
+                    <td>${formattedDate} ${formattedTime}</td>
+                    <td><span class="status-badge ${statusClass}"><i class="fas fa-${statusIcon}"></i> ${notification.status || 'sent'}</span></td>
+                </tr>`;
+            });
+
+            tableHtml += `</tbody></table></div>`;
+
+            container.innerHTML = tableHtml;
+        }
+
+
+
+        async function sortAttendance() {
+            attendanceSortDirection = attendanceSortDirection === 'asc' ? 'desc' : 'asc';
+            const selectedDate = document.getElementById('filter-date').value;
+            const selectedName = document.getElementById('filter-name').value;
+            await renderAttendanceHistory(selectedDate, selectedName);
+        }
+
+        async function filterByDate() {
+            const selectedDate = document.getElementById('filter-date').value;
+            const selectedName = document.getElementById('filter-name').value;
+            await renderAttendanceHistory(selectedDate, selectedName);
+            await renderNotificationsHistory(selectedDate, selectedName);
+        }
+
+        async function filterByName() {
+            const selectedName = document.getElementById('filter-name').value;
+            const selectedDate = document.getElementById('filter-date').value;
+            await renderAttendanceHistory(selectedDate, selectedName);
+            await renderNotificationsHistory(selectedDate, selectedName);
+        }
+
+        function showTable(tableType) {
+            // Update button states
+            document.getElementById('attendance-btn').classList.remove('active');
+            document.getElementById('notifications-btn').classList.remove('active');
+
+            // Update table visibility
+            document.getElementById('attendance-tab').classList.remove('active');
+            document.getElementById('notifications-tab').classList.remove('active');
+
+            if (tableType === 'attendance') {
+                document.getElementById('attendance-btn').classList.add('active');
+                document.getElementById('attendance-tab').classList.add('active');
+            }
+
+            else if (tableType === 'notifications') {
+                document.getElementById('notifications-btn').classList.add('active');
+                document.getElementById('notifications-tab').classList.add('active');
+            }
+        }
+
+        async function exportToExcel() {
+            try {
+                // Get current filters
+                const selectedDate = document.getElementById('filter-date').value;
+                const selectedName = document.getElementById('filter-name').value;
+
+                // Filter data based on current filters
+                let filteredData = attendanceData;
+
+                if (selectedDate) {
+                    filteredData = attendanceData.filter(record => {
+                        const recordDate = record.timestamp ? new Date(record.timestamp).toISOString().split('T')[0] : null;
+                        return recordDate === selectedDate;
+                    });
+                }
+
+                if (selectedName) {
+                    filteredData = filteredData.filter(record => {
+                        const studentName = record.student_name || '';
+                        return studentName.toLowerCase().includes(selectedName.toLowerCase());
+                    });
+                }
+
+                if (!filteredData || filteredData.length === 0) {
+                    alert('No attendance records found for the selected filters. Please adjust your filters and try again.');
+                    return;
+                }
+
+                // Sort data by timestamp according to current sort direction
+                const sortedData = [...filteredData].sort((a, b) => {
+                    const dateA = new Date(a.timestamp || 0);
+                    const dateB = new Date(b.timestamp || 0);
+                    return attendanceSortDirection === 'asc' ? dateA - dateB : dateB - dateA;
+                });
+
+                // Import system clock for consistent timestamping
+                const { default: systemClock } = await import('../js/clock-api.js');
+
+                // Convert data to Excel format
+                const excelData = sortedData.map(record => ({
+                    'Student Name': record.student_name || 'Unknown',
+                    'RFID Tag': record.rfid_tag || 'N/A',
+                    'Grade': record.grade || 'N/A',
+                    'Recorded At': record.timestamp ? systemClock.formatTimestamp(record.timestamp, {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false
+                    }) : 'N/A',
+                    'Status': record.status || 'Unknown'
+                }));
+
+                // Create workbook and worksheet
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.json_to_sheet(excelData);
+
+                // Auto-size columns
+                const colWidths = [
+                    { wch: 20 }, // Student Name
+                    { wch: 15 }, // RFID Tag
+                    { wch: 10 }, // Grade
+                    { wch: 20 }, // Recorded At
+                    { wch: 10 }  // Status
+                ];
+                ws['!cols'] = colWidths;
+
+                // Add worksheet to workbook
+                XLSX.utils.book_append_sheet(wb, ws, 'Attendance History');
+
+                // Generate filename with current date and filters
+                const now = new Date();
+                const dateStr = now.toISOString().split('T')[0];
+                let filename = `attendance_history_${dateStr}`;
+
+                if (selectedDate) {
+                    filename += `_filtered_${selectedDate.replace(/-/g, '')}`;
+                }
+
+                if (selectedName) {
+                    filename += `_name_${selectedName.replace(/\s+/g, '_')}`;
+                }
+
+                filename += '.xlsx';
+
+                // Save file
+                XLSX.writeFile(wb, filename);
+
+                console.log(`Exported ${excelData.length} attendance records to ${filename}`);
+            } catch (error) {
+                console.error('Error exporting to Excel:', error);
+                alert('An error occurred while exporting to Excel. Please try again.');
+            }
+        }
+
+    </script>
+</body>
+
+</html>

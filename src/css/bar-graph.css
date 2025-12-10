@@ -1,0 +1,261 @@
+/* Styles for vertical bar chart showing present per section */
+/* Keep a consistent footer spacing inside stat cards */
+.bar-chart-card {
+  /* Use the same look and feel as other stat cards */
+  padding: var(--spacing-lg);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column; /* stack chart vertically like other stat cards content */
+  align-items: center;
+  justify-content: center; /* center inner chart content */
+  min-height: 120px; /* match the height of other cards */
+  overflow: hidden;
+}
+
+.bar-chart-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.bar-chart {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+  justify-content: space-between; /* stretch bars evenly across the card */
+  padding: 0.25rem 0.25rem;
+  height: 72px; /* shorter chart height so it sits inside stat card */
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto; /* allow horizontal scrolling if many sections */
+  position: relative; /* for absolute overlay grid */
+}
+
+.bar-chart .empty-state {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  color: var(--text-muted);
+  z-index: 4;
+}
+
+.bar-item {
+  width: 18px; /* make bars slightly wider for visibility */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%; /* ensure bars expand using percentage heights */
+}
+
+/* Grid overlay for wide charts */
+.bar-chart-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 48px; /* leave room for axis */
+  z-index: 0;
+  pointer-events: none;
+}
+.bar-chart-grid .grid-line { position: absolute; left: 0; right: 0; height: 1px; background: rgba(0,0,0,0.06); }
+.bar-chart-yaxis { position: absolute; left: 6px; top: 0; bottom: 48px; width: 40px; z-index: 1; pointer-events:none; }
+.bar-chart-yaxis .y-label { position: absolute; left: 0; transform: translateY(-50%); font-size: 0.75rem; color: var(--text-muted); }
+
+/* Container for the bar items: used by wide-card rendering */
+.bar-items {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  width: 100%;
+  justify-content: center;
+  /* Use most of the available chart height for bars (axis sits below) */
+  height: calc(100% - 64px);
+}
+
+/* Axis labels for wide charts */
+.bar-chart-axis {
+  display: none; /* hidden by default; shown for wide-card */
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  padding: 0 8px;
+  margin-top: 10px;
+}
+.bar-chart-axis .axis-label { text-align:center; font-size:0.84rem; color:var(--text-muted); max-width: 140px; overflow:hidden; text-overflow:ellipsis; white-space:normal; word-break: normal; overflow-wrap: anywhere; }
+
+/* Wide-card styles: spans grid and displays a larger chart with gridlines */
+.stat-card.wide-card { min-height: 240px; }
+.stat-card.wide-card .bar-chart { height: 180px; width: 100%; padding: 0.6rem; position: relative; }
+.stat-card.wide-card .bar-item { width: 56px; }
+.stat-card.wide-card .bar-item { height: 100%; }
+.stat-card.wide-card .bar .count { font-size: 0.9rem; top: -20px; }
+.stat-card.wide-card .bar-item .label { display: none; }
+/* hide inline count / label in wide canvas and show bottom-count */
+.count-bottom { display: none; }
+.stat-card.wide-card .count-bottom { display: block; }
+.stat-card.wide-card .bar-chart::before { content: ''; position: absolute; left:0; right:0; top:0; bottom:48px; background-image: linear-gradient(to top, rgba(255,255,255,0.03) 1px, transparent 1px); background-size: 100% 25%; pointer-events: none; z-index: 0; }
+
+/* Wide axis labels spacing: matches the bar width */
+.stat-card.wide-card .bar-chart-axis .axis-label { width: 48px; }
+/* Show axis for wide cards */
+.stat-card.wide-card .bar-chart-axis { display: flex; }
+
+.bar {
+  width: 100%;
+  background: linear-gradient(180deg, rgba(124,108,255,1), rgba(101,82,255,1));
+  border-radius: 8px 8px 4px 4px;
+  transition: height 300ms ease, transform 150ms ease;
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 6px 18px rgba(16,24,40,0.12);
+}
+
+.bar:hover { transform: translateY(-6px) scale(1.03); z-index: 3; }
+
+.bar .count {
+  position: absolute;
+  top: -14px; /* slightly closer to top so it stays within smaller card */
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--text-primary);
+}
+
+.bar-item .label {
+  margin-top: 0.4rem;
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  white-space: normal; /* allow wraps for long section names */
+  max-width: 42px; /* keep labels tighter to card width */
+  word-break: break-word;
+}
+
+/* Hide bars visually for zero-count values to reduce visual clutter in compact charts */
+.bar.bar-empty {
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  opacity: 0.0 !important;
+}
+.bar.bar-empty .count { display: none; }
+.bar.bar-empty ~ .count-bottom { display: none; }
+.bar.bar-empty { pointer-events: none; }
+
+/* Responsive adjustments */
+@media (max-width: 640px) {
+  .bar-chart { height: 64px; padding: 0 0.5rem; width: 140px; }
+  .bar-item { width: 18px; }
+  .bar .count { font-size: 0.7rem; top: -16px; }
+  .bar-item .label { font-size: 0.65rem; }
+}
+
+.chart-vars::before { content: ''; }
+/* ====== Static Demo Bargraph (reference image look) ====== */
+:root {
+  /* Pixel-perfect variables - tweak values here to tune layout */
+  --chart-max-width: 700px; /* total card width: decreased a little more */
+  --chart-padding-left: 68px; /* left gap for y-axis (increased for ticks/numbers) */
+  --chart-canvas-height: 220px; /* height available to bars */
+  --chart-bar-width: 20px; /* bar width - slightly wider for visibility */
+  --chart-bar-gap: 22px; /* gap between bars - more space for each bar */
+  --chart-label-width: 92px; /* width for x-labels (wrap allowed) */
+  --chart-yaxis-width: 56px; /* width reserved for y-axis */
+  --chart-tick-right: 16px; /* distance from right of y-axis to tick value */
+  --chart-card-padding: 18px;
+  --chart-grid-color: #F6F7FB;
+}
+/* card */
+.bargraph-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: calc(var(--chart-card-padding) + 4px);
+  box-shadow: 0 6px 18px rgba(9, 30, 66, 0.06);
+  max-width: min(var(--chart-max-width), 100%); /* larger to fit 8 section labels and bars but never overflow parent */
+  margin: 0 auto;
+  color: var(--text-primary);
+  /* smaller height to match reference */
+  min-height: 240px;
+  width: 100%;
+  box-sizing: border-box; /* ensure padding is included in width */
+  overflow: hidden; /* keep chart content inside card */
+}
+
+/* Compact bargraph card used for the gauge-side: allow it to flex and shrink */
+.bargraph-card.gauge-bargraph { min-height: 0; display:flex; flex-direction:column; }
+.bargraph-header {
+  display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px;
+  flex-wrap:wrap;
+}
+.bargraph-header h3 { font-size:1rem; font-weight:700; margin:0; color:#111827; max-width:160px; flex: 1 1 auto; min-width: 0; }
+.bargraph-controls { display:flex; align-items:center; gap:8px; flex: 0 0 auto; }
+.bargraph-select { padding:6px 8px; border-radius:6px; border:1px solid #E5E7EB; font-size:0.85rem; background:#fff; min-width:56px; max-width:120px; }
+.bargraph-legend { white-space:nowrap; }
+.bargraph-legend { display:flex; align-items:center; gap:8px; font-size:0.86rem; color:#6B7280; white-space:nowrap; }
+.bargraph-legend .dot { width:14px; height:14px; background: linear-gradient(180deg, #7C6CFF 0%, #6552FF 100%); border-radius:50%; }
+
+.bargraph-canvas { display:flex; gap:var(--chart-bar-gap); align-items:flex-end; padding: 8px 8px 10px 8px; position:relative; height: var(--chart-canvas-height); overflow: hidden; box-sizing: border-box; }
+.bargraph-yaxis { position:absolute; left:12px; top:14px; bottom:40px; width:var(--chart-yaxis-width); display:block; }
+.bargraph-yaxis .tick { font-size:0.82rem; color:#9CA3AF; position:absolute; right:var(--chart-tick-right); transform: translateY(-50%); }
+
+.bargraph-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap:var(--chart-bar-gap); align-items:end; width: calc(100% - var(--chart-padding-left)); height: 100%; justify-items:center; margin-left: var(--chart-padding-left); }
+.bargraph-item { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; justify-self: center; }
+.bargraph-bar { width:var(--chart-bar-width); border-radius: 999px; background: linear-gradient(180deg, #EDEBFF 0%, #7C6CFF 100%); box-shadow: 0 10px 20px rgba(101,82,255,0.08); display:flex; align-items:flex-end; justify-content:center; position:relative; z-index:3; min-height: 10px; }
+.bargraph-bar { transition: height 700ms cubic-bezier(.2,.9,.2,1), transform 150ms ease, box-shadow 150ms ease; }
+.bargraph-bar:hover { transform: translateY(-6px) scale(1.02); }
+.bargraph-count { font-size:0.95rem; color:#374151; margin-top:12px; }
+.bargraph-inside-count { display:none; }
+.bargraph-xlabels { display:grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap:var(--chart-bar-gap); justify-items:center; align-items:center; margin-top:14px; width: calc(100% - var(--chart-padding-left)); margin-left: var(--chart-padding-left); }
+.bargraph-inside-count { color:#111827; font-weight:700; }
+.bargraph-count { display:none; }
+.bargraph-xlabels .label { font-size:0.78rem; color:#6B7280; max-width:var(--chart-label-width); text-align:center; white-space: normal; word-break: break-word; overflow-wrap: break-word; line-height:1.1; }
+
+/* inside count styles appear on taller bars */
+.bargraph-inside-count { display:none; }
+.bargraph-inside-count.label-inside { display:block; position:absolute; left:50%; transform:translateX(-50%); color:#ffffff; font-weight:700; font-size:0.85rem; top:8px; }
+.bargraph-inside-count.label-outside { display:none; }
+.bargraph-count { display:none; }
+.bargraph-count.visible { display:block; color:#111827; font-weight:700; font-size:0.95rem; margin-top:12px; }
+
+/* Prevent item/content from forcing columns to overflow by enabling clampable columns */
+.bargraph-item, .bargraph-xlabels .label { min-width: 0; }
+
+/* Gridline styling (spans across bars area) */
+.bargraph-gridline { position:absolute; height:1px; background: var(--chart-grid-color); z-index:1; pointer-events:none; left: var(--chart-padding-left); right: 16px; }
+
+/* ensure responsiveness */
+@media (max-width:640px) {
+  .bargraph-card { max-width:360px; min-height: 220px; }
+  .bargraph-bar { width:12px; }
+  .bargraph-xlabels { gap:8px; }
+  .bargraph-xlabels .label { width:58px; font-size:0.72rem; white-space:normal; }
+}
+
+/* Make the bar chart card occupy same grid column size as other stat cards */
+.stats-grid .bar-chart-card {
+  min-height: 120px;
+  /* place the cell as a single grid column so it doesn't span full width */
+  grid-column: span 1;
+}
+
+/* Ensure the bar chart card can take up full grid width (span across) on smaller viewports */
+@media (min-width: 980px) {
+  .stats-grid .bar-chart-card {
+    /* Let the grid decide; if you want a wide card, change this to span 2 */
+    grid-column: span 1;
+    min-height: 140px;
+  }
+}

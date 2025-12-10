@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Attendance System - Settings</title>
+    <link rel="stylesheet" href="../css/modern-styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        // Apply saved theme immediately to prevent flash
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <script type="module" src="../js/supabase-config.js"></script>
+    <style>
+        /* Settings specific styles */
+        .settings-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+            margin-bottom: var(--spacing-xl);
+            overflow: hidden;
+        }
+
+        .settings-section-header {
+            padding: var(--spacing-lg);
+            background: var(--bg-primary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .settings-section-header h3 {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            margin: 0;
+            color: var(--text-primary);
+        }
+
+        .settings-section-content {
+            padding: var(--spacing-lg);
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: var(--spacing-md) 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .setting-item:last-child {
+            border-bottom: none;
+        }
+
+        .setting-info {
+            flex: 1;
+        }
+
+        .setting-info h4 {
+            margin: 0 0 var(--spacing-xs) 0;
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .setting-info p {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .setting-control {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-md);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 24px;
+            background: var(--border-color);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .toggle-switch.active {
+            background: var(--primary-color);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(26px);
+        }
+
+        .select-dropdown {
+            padding: var(--spacing-sm) var(--spacing-md);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            cursor: pointer;
+            min-width: 120px;
+        }
+
+        .select-dropdown:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+        }
+
+        .btn-save {
+            background: linear-gradient(135deg, var(--success-color), #059669);
+            color: white;
+            border: none;
+            padding: var(--spacing-md) var(--spacing-xl);
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn-save:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .settings-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: var(--spacing-md);
+            margin-top: var(--spacing-xl);
+            padding-top: var(--spacing-lg);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .danger-zone {
+            border: 2px solid var(--danger-color);
+        }
+
+        .danger-zone .settings-section-header {
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .danger-zone .settings-section-header h3 {
+            color: var(--danger-color);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger-color), #dc2626);
+            color: white;
+            border: none;
+            padding: var(--spacing-md) var(--spacing-xl);
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        @media (max-width: 768px) {
+            .setting-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: var(--spacing-md);
+            }
+
+            .setting-control {
+                align-self: flex-end;
+            }
+
+            .settings-actions {
+                flex-direction: column;
+            }
+
+            .btn-save,
+            .btn-danger {
+                width: 100%;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        <!-- Sidebar Placeholder -->
+        <div id="sidebar-placeholder"></div>
+
+        <main class="main-wrapper">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="header-content">
+                    <h1><i class="fas fa-cog"></i> System Settings</h1>
+
+                </div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="main-content">
+               
+
+                <!-- Appearance Settings -->
+                <section class="settings-section">
+                    <div class="settings-section-header">
+                        <h3><i class="fas fa-palette"></i> Appearance</h3>
+                    </div>
+                    <div class="settings-section-content">
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <h4>Theme</h4>
+                                <p>Choose your preferred theme</p>
+                            </div>
+                            <div class="setting-control">
+                                <select class="select-dropdown" id="theme-select">
+                                    <option value="light">Light</option>
+                                    <option value="dark">Dark</option>
+                                    <option value="auto">Auto (System)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- Data Management -->
+                <section class="settings-section">
+                    <div class="settings-section-header">
+                        <h3><i class="fas fa-database"></i> Data Management</h3>
+                    </div>
+                    <div class="settings-section-content">
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <h4>Data Backup</h4>
+                                <p>Automatically backup data daily</p>
+                            </div>
+                            <div class="setting-control">
+                                <div class="toggle-switch active" id="backup-toggle"></div>
+                            </div>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <h4>Data Retention</h4>
+                                <p>Keep attendance records for</p>
+                            </div>
+                            <div class="setting-control">
+                                <select class="select-dropdown" id="retention-select">
+                                    <option value="1year">1 Year</option>
+                                    <option value="2years" selected>2 Years</option>
+                                    <option value="5years">5 Years</option>
+                                    <option value="forever">Forever</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Grade Scan Configuration -->
+                <section class="settings-section">
+                    <div class="settings-section-header">
+                        <h3><i class="fas fa-clock"></i> Scan Time Configuration</h3>
+                    </div>
+                    <div class="settings-section-content">
+                        <div id="grade-scan-config-container">
+                            <div class="grade-config-intro">
+                                <p>Configure scan time periods for different grades. Each grade can have up to two scan periods per day.</p>
+                            </div>
+
+                            <div id="grade-config-list" class="grade-config-list">
+                                <!-- Grade configurations will be loaded here -->
+                            </div>
+
+                            <div class="settings-actions">
+                                <button class="btn-save" id="add-grade-config-btn">
+                                    <i class="fas fa-plus"></i> Add Grade Configuration
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Danger Zone -->
+                <section class="settings-section danger-zone">
+                    <div class="settings-section-header">
+                        <h3><i class="fas fa-exclamation-triangle"></i> Danger Zone</h3>
+                    </div>
+                    <div class="settings-section-content">
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <h4>Clear All RFID Scans</h4>
+                                <p>Delete all data from the RFID scans table (manual trigger)</p>
+                            </div>
+                            <div class="setting-control">
+                                <button class="btn-danger" id="clear-rfid-scans-btn">
+                                    <i class="fas fa-trash"></i> Clear RFID Scans
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+
+            </main>
+    </div>
+    </div>
+
+    <!-- Supabase credentials: set before config loads. Fill in your real values and uncomment. -->
+    <script>
+        window.SUPABASE_URL = 'https://jxdvtnvffbfbgianfjhz.supabase.co';
+        window.SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4ZHZ0bnZmZmJmYmdpYW5mamh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY0NDQzODUsImV4cCI6MjA3MjAyMDM4NX0.5Tdd_zND0GfVGJh1x_dqx9gpdO5QxVkpQp4pHviTfsY';
+    </script>
+    <!-- Hidden RFID input elements for global scanner functionality -->
+    <input type="text" id="rfidInput" style="opacity: 0; position: absolute;" autocomplete="off">
+    <div id="rfidCapture" contenteditable="true"
+        style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0; pointer-events: auto; background: transparent; border: none; outline: none; font-size: 0; line-height: 0; padding: 0; margin: 0; overflow: hidden;">
+    </div>
+
+    <script src="../js/ui.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script type="module" src="../js/app-new.js"></script>
+    <script type="module" src="../js/scanner.js"></script>
+    <script type="module" src="../js/supabase-config.js"></script>
+    <script type="module" src="../js/auth.js"></script>
+    <script type="module" src="../js/settings.js"></script>
+    <script>
+        // Clock functionality
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', {
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('time-text').textContent = timeString;
+        }
+
+        // Update clock immediately and then every second
+        updateClock();
+        setInterval(updateClock, 1000);
+    </script>
+</body>
+
+</html>

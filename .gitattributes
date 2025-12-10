@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+## Commands
+npm run dev-sms / manual sms server
+node src/js/rfid-db-server.js / automatic sms server
