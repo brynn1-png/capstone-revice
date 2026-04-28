@@ -33,8 +33,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 setLoggedIn(user);
                 console.log('Login status set to:', localStorage.getItem('isLoggedIn'));
                 console.log('User role:', user.role);
-                redirectToDashboard();
+                
+                // Show security notice before redirecting
+                if (typeof window.showDemoNotice === 'function') {
+                    window.showDemoNotice(() => {
+                        redirectToDashboard();
+                    });
+                } else {
+                    redirectToDashboard();
+                }
             } else {
+
                 // Failed login
                 showError();
                 passwordInput.value = '';

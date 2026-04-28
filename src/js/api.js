@@ -1,5 +1,7 @@
+import { supabase } from './supabase-config.js';
+import systemClock from './clock-api.js';
 
-// ApiService: Supabase-backed when available, with localStorage fallback for offline mode
+// ApiService: Mock Supabase client using localStorage
 // Exposes methods used by the app for students, attendance, and notifications.
 
 const LS_KEYS = {
@@ -36,140 +38,41 @@ function uid() {
 
 // Students
 export async function fetchStudents() {
-  const supabase = getSupabaseClient();
-  console.log('fetchStudents: supabase client available:', !!supabase);
-  if (supabase) {
-    console.log('fetchStudents: making Supabase query...');
-    const { data, error } = await supabase.from('students').select('*').eq('archived', false).order('name', { ascending: true });
-    console.log('fetchStudents: query result - data:', data, 'error:', error);
-    if (error) {
-      console.error('fetchStudents error:', error);
-      return [];
-    }
-    const result = Array.isArray(data) ? data : [];
-    console.log('fetchStudents: returning array of length:', result.length);
-    return result;
+  const { data, error } = await supabase.from('students').select('*').eq('archived', false).order('name', { ascending: true });
+  if (error) {
+    console.error('fetchStudents error:', error);
+    return [];
   }
-  console.log('fetchStudents: using localStorage fallback');
-  const localData = readJson(LS_KEYS.students, []);
-  console.log('fetchStudents: localStorage data length:', localData.length);
-  return localData.filter(s => !s.archived);
+  return data || [];
 }
+
 
 export async function addStudent(student, photoFile = null) {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    let avatarUrl = null;
+  let avatarUrl = 'https://via.placeholder.com/150';
 
-    // Upload photo if provided
-    if (photoFile) {
-      try {
-        const fileExt = photoFile.name.split('.').pop().toLowerCase();
-        const fileName = `${student.student_number}_${Date.now()}.${fileExt}`;
-
-        console.log('Uploading photo:', fileName);
-
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('avatars')
-          .upload(fileName, photoFile, {
-            cacheControl: '3600',
-            upsert: false
-          });
-
-        if (uploadError) {
-          console.error('Error uploading photo:', uploadError);
-          throw new Error(`Photo upload failed: ${uploadError.message}`);
-        }
-
-        console.log('Photo uploaded successfully:', uploadData);
-
-        // Get public URL
-        const { data: urlData } = supabase.storage
-          .from('avatars')
-          .getPublicUrl(fileName);
-
-        avatarUrl = urlData.publicUrl;
-        console.log('Public URL generated:', avatarUrl);
-
-      } catch (uploadError) {
-        console.error('Photo upload error:', uploadError);
-        throw uploadError;
-      }
-    }
-
-    // Validate RFID uniqueness if provided
-    if (student.rfid && student.rfid.trim()) {
-      const { data: existingStudent, error: checkError } = await supabase
-        .from('students')
-        .select('id')
-        .eq('rfid', student.rfid.trim())
-        .maybeSingle();
-
-      if (checkError) {
-        console.error('Error checking RFID uniqueness:', checkError);
-        throw new Error('Error validating RFID uniqueness');
-      }
-
-      if (existingStudent) {
-        throw new Error(`RFID "${student.rfid}" is already assigned to another student`);
-      }
-    }
-
-    const studentData = { ...student, avatars: avatarUrl };
-
-    console.log('Inserting student data:', studentData);
-
-    const { data, error } = await supabase.from('students').insert(studentData).select('*');
-    if (error) {
-      console.error('Error inserting student:', error);
-      throw error;
-    }
-
-    console.log('Student inserted successfully:', data);
-    return data || [];
+  // In mock mode, we just use a placeholder for photo uploads
+  if (photoFile) {
+    console.log('Mocking photo upload for:', photoFile.name);
   }
-  const list = readJson(LS_KEYS.students, []);
-  const toInsert = { id: uid(), archived: false, ...student };
-  list.push(toInsert);
-  writeJson(LS_KEYS.students, list);
-  return [toInsert];
+
+  const studentData = { ...student, avatars: avatarUrl };
+  const { data, error } = await supabase.from('students').insert(studentData).select('*');
+  
+  if (error) {
+    console.error('Error inserting student:', error);
+    throw error;
+  }
+
+  return data || [];
 }
+
 
 export async function updateStudent(studentId, updates) {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    // Validate RFID uniqueness if RFID is being updated
-    if (updates.rfid && updates.rfid.trim()) {
-      const { data: existingStudent, error: checkError } = await supabase
-        .from('students')
-        .select('id')
-        .eq('rfid', updates.rfid.trim())
-        .neq('id', studentId) // Exclude current student
-        .maybeSingle();
-
-      if (checkError) {
-        console.error('Error checking RFID uniqueness:', checkError);
-        throw new Error('Error validating RFID uniqueness');
-      }
-
-      if (existingStudent) {
-        throw new Error(`RFID "${updates.rfid}" is already assigned to another student`);
-      }
-    }
-
-    const { data, error } = await supabase.from('students').update(updates).eq('id', studentId).select('*');
-    if (error) throw error;
-    return data || [];
-  }
-  const list = readJson(LS_KEYS.students, []);
-  const idx = list.findIndex(s => String(s.id) === String(studentId));
-  if (idx !== -1) {
-    list[idx] = { ...list[idx], ...updates };
-    writeJson(LS_KEYS.students, list);
-    return [list[idx]];
-  }
-  return [];
+  const { data, error } = await supabase.from('students').update(updates).eq('id', studentId).select('*');
+  if (error) throw error;
+  return data || [];
 }
+
 
 export async function archiveStudent(studentId) {
   return updateStudent(studentId, { archived: true, archived_at: new Date().toISOString() });
@@ -180,55 +83,28 @@ export async function unarchiveStudent(studentId) {
 }
 
 export async function deleteStudent(studentId) {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { data, error } = await supabase.from('students').delete().eq('id', studentId).select('*');
-    if (error) throw error;
-    return data || [];
-  }
-  // For localStorage, remove from the array
-  const list = readJson(LS_KEYS.students, []);
-  const idx = list.findIndex(s => String(s.id) === String(studentId));
-  if (idx !== -1) {
-    const deleted = list.splice(idx, 1);
-    writeJson(LS_KEYS.students, list);
-    return deleted;
-  }
-  return [];
+  const { data, error } = await supabase.from('students').delete().eq('id', studentId).select('*');
+  if (error) throw error;
+  return data || [];
 }
 
+
 export async function fetchArchivedStudents() {
-  const supabase = getSupabaseClient();
-  console.log('fetchArchivedStudents: supabase client available:', !!supabase);
-  if (supabase) {
-    console.log('fetchArchivedStudents: making Supabase query...');
-    const { data, error } = await supabase.from('students').select('*').eq('archived', true).order('name', { ascending: true });
-    console.log('fetchArchivedStudents: query result - data:', data, 'error:', error);
-    if (error) {
-      console.error('fetchArchivedStudents error:', error);
-      return [];
-    }
-    const result = Array.isArray(data) ? data : [];
-    console.log('fetchArchivedStudents: returning array of length:', result.length);
-    return result;
+  const { data, error } = await supabase.from('students').select('*').eq('archived', true).order('name', { ascending: true });
+  if (error) {
+    console.error('fetchArchivedStudents error:', error);
+    return [];
   }
-  console.log('fetchArchivedStudents: using localStorage fallback');
-  const localData = readJson(LS_KEYS.students, []);
-  console.log('fetchArchivedStudents: localStorage data length:', localData.length);
-  return localData.filter(s => s.archived);
+  return data || [];
 }
+
 
 export async function getStudentByRfid(rfid) {
   const trimmedRfid = (rfid || '').toString().trim();
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { data, error } = await supabase.from('students').select('*').ilike('rfid', trimmedRfid + '%').maybeSingle();
-    return { data: data || null, error: error || null };
-  }
-  const students = readJson(LS_KEYS.students, []);
-  const found = students.find(s => (s.rfid || '').toString().trim().startsWith(trimmedRfid));
-  return { data: found || null, error: null };
+  const { data, error } = await supabase.from('students').select('*').ilike('rfid', trimmedRfid + '%').maybeSingle();
+  return { data: data || null, error: error || null };
 }
+
 
 // RFID Scans History
 export async function fetchAttendanceRecords() {
@@ -296,18 +172,11 @@ export async function fetchAttendanceRecords() {
 }
 
 export async function addAttendanceRecord(record) {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { data, error } = await supabase.from('rfid_scans_history').insert(record).select('*');
-    if (error) throw error;
-    return data || [];
-  }
-  const list = readJson(LS_KEYS.attendance, []);
-  const toInsert = { id: uid(), timestamp: new Date().toISOString(), ...record };
-  list.push(toInsert);
-  writeJson(LS_KEYS.attendance, list);
-  return [toInsert];
+  const { data, error } = await supabase.from('rfid_scans_history').insert(record).select('*');
+  if (error) throw error;
+  return data || [];
 }
+
 
 export async function getAttendanceByStudentAndDate(studentId, date) {
   const supabase = getSupabaseClient();
@@ -329,18 +198,11 @@ export async function getAttendanceByStudentAndDate(studentId, date) {
 
 // Notifications
 export async function addNotification(notification) {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { data, error } = await supabase.from('student_sms').insert(notification).select('*');
-    if (error) throw error;
-    return data || [];
-  }
-  const list = readJson(LS_KEYS.notifications, []);
-  const toInsert = { id: uid(), createdAt: new Date().toISOString(), ...notification };
-  list.push(toInsert);
-  writeJson(LS_KEYS.notifications, list);
-  return [toInsert];
+  const { data, error } = await supabase.from('student_sms').insert(notification).select('*');
+  if (error) throw error;
+  return data || [];
 }
+
 
 // Add notification and log into both student_sms and sms_history tables
 export async function addNotificationWithHistory(notification) {

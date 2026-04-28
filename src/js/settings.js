@@ -228,6 +228,42 @@ function initializeSettings() {
         });
     }
 
+    // Reset App Data button
+    const resetAppDataBtn = document.getElementById('reset-app-data-btn');
+    if (resetAppDataBtn) {
+        resetAppDataBtn.addEventListener('click', async function() {
+            if (confirm('Are you sure you want to reset all application data? This will delete all current students, users, and settings and restore the default values. This action cannot be undone!')) {
+                try {
+                    resetAppDataBtn.disabled = true;
+                    resetAppDataBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Resetting...';
+
+                    // Clear localStorage keys
+                    const keys = ['app.users', 'app.students', 'app.grade_scan_config', 'app.attendance', 'app.sms_history', 'app.notifications', 'isLoggedIn', 'username', 'userRole', 'loginTime'];
+                    keys.forEach(key => localStorage.removeItem(key));
+
+                    // Import and re-initialize
+                    const { initializeMockData } = await import('./static-data.js');
+                    initializeMockData();
+
+                    showNotification('Application data has been reset to defaults.', 'success');
+                    
+                    // Redirect to login after a short delay
+                    setTimeout(() => {
+                        window.location.href = 'login.html';
+                    }, 2000);
+
+                } catch (error) {
+                    console.error('Error resetting application data:', error);
+                    showNotification('Failed to reset application data', 'error');
+                } finally {
+                    resetAppDataBtn.disabled = false;
+                    resetAppDataBtn.innerHTML = '<i class="fas fa-undo"></i> Reset to Defaults';
+                }
+            }
+        });
+    }
+
+
     // Initialize grade scan configuration
     initializeGradeScanConfig();
 

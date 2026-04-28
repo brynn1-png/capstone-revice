@@ -59,33 +59,33 @@ export function redirectToLogin() {
     window.location.href = 'login.html';
 }
 
-// Validate credentials against Supabase users table
+// Validate credentials against hardcoded values for portfolio demonstration
 export async function validateCredentials(username, password) {
-    try {
-        // Query the users table for the username
-        const { data: user, error } = await supabase
-            .from('users')
-            .select('*')
-            .eq('username', username)
-            .single();
-
-        if (error || !user) {
-            console.error('User not found or error:', error);
-            return null;
-        }
-
-        // Verify password hash
-        const hashedPassword = CryptoJS.SHA256(password).toString();
-        if (hashedPassword === user.password_hash) {
-            return user; // Return user object if valid
-        } else {
-            return null; // Invalid password
-        }
-    } catch (err) {
-        console.error('Error validating credentials:', err);
-        return null;
+    console.log('Validating hardcoded credentials for:', username);
+    
+    // Hardcoded Admin account
+    if (username === 'admin' && password === 'admin123') {
+        return {
+            id: 'u1',
+            username: 'admin',
+            role: 'admin',
+            created_at: new Date().toISOString()
+        };
     }
+    
+    // Hardcoded Teacher account
+    if (username === 'teacher' && password === 'teacher123') {
+        return {
+            id: 'u2',
+            username: 'teacher',
+            role: 'teacher',
+            created_at: new Date().toISOString()
+        };
+    }
+
+    return null; // Invalid username or password
 }
+
 
 // Register a new user
 export async function registerUser(username, password, role) {

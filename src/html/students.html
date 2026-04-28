@@ -624,7 +624,10 @@
         }
 
         document.addEventListener('DOMContentLoaded', async function () {
+
+
             console.log('DOM loaded, waiting for modules...');
+
             await waitForModules();
             initializeStudentPage();
         });
